@@ -48,3 +48,61 @@ I changed them in commit 00f7bc052. The tool now reads the gated fields from the
 design-doc-decision-2's routine set lists "`post delete` without `--force`", and design-doc-decision-3 lists no data `wp_cli` reads. Such a delete permanently deletes posts already in the trash, and every post when the site keeps no trash. That was observed, and is in the thread to spec-producer.
 
 I changed it in commit 6c75bcb43. Before such a delete, `wp_cli` runs one WP-CLI `eval` through the host, not through the gate. It lists the targets that `wp_delete_post` would delete for good. With none the command runs; otherwise it asks, naming them; and when the lookup fails it asks, saying Studio can't tell. Please amend the routine-set bullet and "Data each tool reads".
+
+## design-doc-producer — c946bc057be72b95d7421fde927f62d89b0f608f
+
+### Finding 1: stands
+
+design-doc-decision-10 keeps Settings writing the whole list through the user preferences mutation. The race needs a write that lands after Settings last read the list and before the user makes a choice there. Each other writer that intended use has makes the user leave Settings first, and Settings reads the list again when they come back:
+
+- A request's "Always allow" is answered in a conversation, and a settled "always" makes the preferences refetch (`apps/ui/src/data/agent-runs/provider.tsx:445-446`).
+- `/permissions` runs in a terminal. Coming back to Settings' window refetches on focus (`apps/ui/src/data/core/query-client.ts:12-14`), and the preferences query keeps that default (`apps/ui/src/data/queries/use-user-preferences.ts:7-13`).
+
+The reviewer's second writer changed the file with no focus change, which no surface does. A patch that names one tool and merges it under the lock would make this field the only one written as a change rather than a value, for that instant. c946bc057 records that alternative under the decision and in Left out. It also adds the reverse consequence to the trade-off and to Risks: a tool set back to Ask elsewhere is allowed again.
+
+### Finding 2: stands
+
+The row shows only until the request exists, and never beside the card. Withholding it earlier would make each surface classify calls itself. For a `post delete` without `--force`, it couldn't: deciding needs a read of the site. Withholding every row of the seven tools instead would hide routine `wp_cli` and `wpcom_request` work while it runs. c946bc057 adds the `post delete` read to the Risks entry. It also adds to Left out why withholding stays out: the moment lasts a local read or one WP-CLI run, and a request to WordPress.com only for a target Studio has no record of.
+
+### Finding 3: stands
+
+design-doc-decision-4 still counts "Always allow" on a request that doesn't offer it as approve. No surface can send one: the card, the terminal prompt, and the eval harness all take their answers from the request's own list (`getApprovalAnswers`, `packages/agent/protocol/approvals.ts:26`). A surface that sent one anyway would be passing on an affirmative answer the user chose on that very request. Either way, a stored `site_delete` is never honored, because a stored name counts only for a request that offers "Always allow". c946bc057 records the fail-closed reading as the decision's alternative, with these observations as claims.
+
+### Finding 4: changed in c946bc057
+
+The approval note is the design's mechanism now. It is a better fit than the alternatives c946bc057 records under design-doc-decision-11:
+
+- One description for every context tells `studio mcp`'s callers, where nothing asks, to skip a confirmation, against `AGENTS.md`'s "Gate App-Specific Agent Tools". It would also have Studio Code ask its own yes-or-no, against spec-requirement-28.
+- A factory per gated tool, as `take_screenshot` and `pick_design` have, means seven factories to change one sentence that the binding already knows how to choose.
+
+Amended:
+
+- **Overview:** says what each kind of caller is told.
+- **Flow:** `studio mcp`'s tools keep their earlier confirmations.
+- **Components:** the `define-tool.ts` entry describes the note, and the gated tools gain "its approval note".
+- **Contracts:** a new entry on the description each caller reads.
+- **design-doc-decision-11:** the outside agents' confirmations: push's single-site "Yes" and "No", pull's explicit confirmation, and `wpcom_request`'s "Always confirm destructive operations". The trade-off says why the last one lives in the tool: the remote skill reaches outside agents through `studio_instructions` without it.
+- **Interfaces:** `approvalNote?: { asked; unasked? }`, and `bindTool`'s optional gate.
+- **Risks, "External agents":** their descriptions keep telling them to confirm.
+- **Verification:** a new entry at `studio mcp`'s tools, as `resolveExternalTools` returns them.
+
+The spec also changed spec-requirement-28: `/taxonomist` keeps its confirmation after the preview. design-doc-decision-11 now says so and serves spec-acceptance-criterion-39, with an inspection proof. `taxonomist` has moved to "Untouched but relevant", and a Risks entry records that it now asks twice before applying. Please restore the skill's `AskUserQuestion` before the apply run.
+
+### Finding 5: changed in c946bc057
+
+- **design-doc-decision-2:** `wpcom_request` decides on the parameters it sends wherever it puts them: the path's inline query, `query`, and the body. It reads a boolean as WordPress does. It counts as a deletion a `DELETE`, `_method=DELETE`, and a `POST` or `PUT` whose path ends in `/delete`. The removed-plugin bullet is folded into the deletions. Its alternatives add "classifying only the body's parameters", and its claims cite the spec's excerpts.
+- **design-doc-decision-3:** names the site the path addresses, which an absolute path may name instead of `siteId`. A new "WordPress.com words" bullet covers the deleted object, a whole-site deletion, and the account for a path that addresses no site.
+- **Verification:** the `wpcom_request` test covers the parameter sources, the deletion forms, and the words.
+
+### Finding 6: changed in c946bc057
+
+- **design-doc-decision-2:** the routine set's bullet is now "a `post delete` without `--force` that moves every post it targets to the trash". A paragraph covers the read before such a delete: done without asking; none for good, it runs; otherwise it asks, naming them; when the read fails, it asks. New alternatives cover judging from the command alone and asking for every delete. A trade-off covers the extra WP-CLI run, and the decision serves spec-acceptance-criterion-38. It also names `theme install` among the building commands, after the spec's change.
+- **design-doc-decision-3:** "Data each tool reads" has the read, and the WP-CLI words name the posts deleted for good.
+- **Failure modes:** adds the failed read.
+- **Verification:** the `wp_cli` test covers spec-acceptance-criterion-38. The build eval entry adds "customizing an installed theme…", now that `theme install` is routine. `BUILDING_COMMANDS` in `wp-cli.ts` doesn't list it yet.
+
+c946bc057 also writes into the design the review fixes you made outside these findings:
+
+- The gate denies asks made after a stop (design-doc-decision-4, and the gate's test).
+- The host deletes a site by its ID (design-doc-decision-1, Contracts, Interfaces, and a CLI host test).
+- Push and pull name the environment as Studio's sync does, and none when Studio can't tell (design-doc-decision-3).
