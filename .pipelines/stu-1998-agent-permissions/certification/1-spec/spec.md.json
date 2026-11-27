@@ -1,5 +1,7 @@
 {
   "inputs": [
+    "0-intent/constraint-1.md@abef9442c44f",
+    "0-intent/constraint-3.md@ed05b14742ba",
     "0-intent/intent.md@8d472105dc06"
   ]
 }
