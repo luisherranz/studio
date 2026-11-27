@@ -2,9 +2,9 @@
 
 ## Overview
 
-Studio Code runs every tool the moment the model calls it. Several of its tools destroy or overwrite the user's work. Deleting a site also permanently deletes its preview sites, and by default moves its files to the trash. The others push over a remote site, pull over a local one, import a backup, delete a preview site, run destructive WP-CLI commands, or delete and reconfigure parts of a live WordPress.com site. Today the only safeguards are instructions to the model, which it can skip. In the incident behind this change, it read "undo that" as "delete the site", and the site was gone without a question.
+Studio Code runs every tool the moment the model calls it. Several of its tools destroy or overwrite the user's work. Deleting a site also permanently deletes its preview sites, and by default moves its files to the trash. The others push over a remote site, pull over a local one, import a backup, delete a preview site, run destructive WP-CLI commands, or delete and reconfigure parts of a live WordPress.com site, or the site itself. Today the only safeguards are instructions to the model, which it can skip. In the incident behind this change, it read "undo that" as "delete the site", and the site was gone without a question.
 
-After this change, these actions run only after the user approves them at one decision moment that names the action and its consequences. In the Desktop app, `studio ui`, and Studio Cloud, that moment is a card in the conversation; in the terminal `studio code`, it is a select prompt. An action that is denied, dismissed, or has no one to approve it never runs, and the agent receives an ordinary result saying so. Users reduce the friction per tool with "Always allow", managed in Settings and with `/permissions`, except for deleting a site, which always asks. Routine build work, including post deletes that go to the trash, keeps running without a request.
+After this change, these actions run only after the user approves them at one decision moment that names the action and its consequences. In the Desktop app, `studio ui`, and Studio Cloud, that moment is a card in the conversation; in the terminal `studio code`, it is a select prompt. An action that is denied, dismissed, or has no one to approve it never runs, and the agent receives an ordinary result saying so. Users reduce the friction per tool with "Always allow", managed in Settings and with `/permissions`, except for deleting a site, local or WordPress.com, which always asks. Routine build work, including post deletes that go to the trash, keeps running without a request.
 
 ## Requirements
 
@@ -50,9 +50,11 @@ origin: from-intent intent-constraint-3
 
 observed: read `packages/agent/node/tools/wpcom-request.ts:177,218-247`: the tool sends `GET`, `POST`, `PUT`, or `DELETE` to any path, relative to the site or absolute with `!`, in any namespace, with a `query` as well as a body. WordPress.com's v1.1 reference documents `POST /sites/$site/media/$media_ID/delete` as deleting media for good, and WordPress's REST server takes the method from `_method` in the query (excerpts in `.pipelines/stu-1998-agent-permissions/1-spec/spec/deletions-that-skip-the-trash.md`). Read `packages/agent/node/skills/edit-manage-remote-site/SKILL.md:47-63`, which names the endpoints the agent uses, and lines 9 and 117, under which live sites change only through `wpcom_request` and the only safeguard is "Always confirm destructive operations". Read `packages/agent/node/runtime/index.ts:559-590` and `packages/agent/node/tools/index.ts:102-139`: chats get the same tools in live and local mode.
 
-spec-requirement-7: Deleting a site always asks. Its request never offers "Always allow", Settings and `/permissions` offer no way to stop it asking, and every site the agent deletes gets its own request.
+spec-requirement-7: Deleting a site always asks, both when the agent removes a local site from Studio (`site_delete`) and when it deletes a WordPress.com site through `wpcom_request`, which is the v1.1 API's `POST /sites/{site}/delete`, sent as the relative path `/delete` or the absolute `!/sites/{site}/delete`. Its request never offers "Always allow", no "Always allow" choice runs it, whether stored for its tool or chosen on another request pending beside it, Settings and `/permissions` offer no way to stop it asking, and every site the agent deletes gets its own request.
 
-origin: from-intent intent-constraint-4
+origin: from-intent intent-constraint-4, .pipelines/stu-1998-agent-permissions/0-intent/constraint-3.md
+
+observed: WordPress.com's web app deletes a site with `POST /sites/{siteId}/delete` on the v1.1 API, and `wpcom_request` sends a relative path under `/sites/{siteId}` and a `!` path as written (excerpts in `.pipelines/stu-1998-agent-permissions/1-spec/spec/wordpress-com-site-deletion.md`).
 
 spec-requirement-8: When the agent deletes a site, the site's files stay on disk unless the user asked for them to go to the trash, and the request says which will happen.
 
@@ -61,9 +63,9 @@ origin: from-intent intent-constraint-4
 observed: `site_delete` called without `deleteFiles` moved the site's folder to the trash (`.pipelines/stu-1998-agent-permissions/1-spec/spec/destructive-tools-run-unasked.md`). Read `packages/agent/node/tools/delete-site.ts:10-14,21`: `deleteFiles` defaults to trashing the files.
 assumed: spec-assumption-4.
 
-spec-requirement-9: Choosing "Always allow" on a request runs that action, and Studio stops asking for that tool's gated actions from then on. The choice holds in every chat, on every surface that runs Studio Code on that computer (the Desktop app, `studio ui`, the terminal), and after restarts, until the user sets the tool back to "Ask". It is offered for deleting preview sites, pushing, pulling, importing backups, destructive WP-CLI commands, and the gated WordPress.com requests.
+spec-requirement-9: Choosing "Always allow" on a request runs that action, and Studio stops asking for that tool's gated actions from then on, except deleting a site (spec-requirement-7). The choice holds in every chat, on every surface that runs Studio Code on that computer (the Desktop app, `studio ui`, the terminal), and after restarts, until the user sets the tool back to "Ask". It is offered for deleting preview sites, pushing, pulling, importing backups, destructive WP-CLI commands, and the gated WordPress.com requests other than deleting a WordPress.com site.
 
-origin: from-intent intent-constraint-5
+origin: from-intent intent-constraint-5, .pipelines/stu-1998-agent-permissions/0-intent/constraint-3.md
 
 spec-requirement-10: Settings has a Permissions section. It says that risky agent actions ask for approval before running, and that deleting a site always asks and cannot be changed there. It lists each tool of spec-requirement-9 with "Ask" and "Always allow". A choice made in Settings, on a request, or with `/permissions` shows in all three, and applies from the next gated action, including in chats already running.
 
@@ -83,7 +85,7 @@ origin: derived intent-constraint-5 — Studio Cloud serves one UI build to mach
 
 observed: read `apps/ui/src/data/core/connectors/local/server-version.ts:1-4,25-31`, which already hides user skills from machines older than 2.5.0.
 
-spec-requirement-13: When no one can answer a request, a gated action that would ask does not run. This happens when `studio code --json` runs from a shell, not under the Desktop app or a Studio server, and in eval runs that script no answer for the request. The agent receives a result saying the action was blocked because no one is there to approve it, and tells the user what it wanted to do. A tool the user always allowed runs as it would interactively. Deleting a site is always blocked.
+spec-requirement-13: When no one can answer a request, a gated action that would ask does not run. This happens when `studio code --json` runs from a shell, not under the Desktop app or a Studio server, and in eval runs that script no answer for the request. The agent receives a result saying the action was blocked because no one is there to approve it, and tells the user what it wanted to do. A tool the user always allowed runs as it would interactively. Deleting a site, local or WordPress.com, is always blocked.
 
 origin: from-intent intent-constraint-6
 
@@ -97,7 +99,7 @@ origin: from-intent intent-constraint-7
 observed: read `apps/studio/src/modules/ai-agent/run-manager.ts:85`: closing the Desktop window stops the agent's run, as the Stop button does.
 assumed: spec-assumption-1.
 
-spec-requirement-15: When the agent calls several gated actions in one turn, such as deleting several sites, each call gets its own request. The user answers them one at a time, in the terminal as in the conversation UIs, and each answer applies only to its own action. "Always allow" on one request also runs the others pending for the same tool, except site deletion. Stopping the turn denies every pending request.
+spec-requirement-15: When the agent calls several gated actions in one turn, such as deleting several sites, each call gets its own request. The user answers them one at a time, in the terminal as in the conversation UIs, and each answer applies only to its own action. "Always allow" on one request also runs the others pending for the same tool, except those deleting a site (spec-requirement-7), which keep waiting for their own answer. Stopping the turn denies every pending request.
 
 origin: derived Goal — a user asks the agent to delete all their sites (intent-context-2), and PR #4090's terminal stacked one unanswerable question per site (`assets/pr-4090-batch-delete.png`).
 
@@ -117,9 +119,9 @@ spec-requirement-18: A request asks a concrete question that names the action an
 
 origin: from-intent intent-constraint-10
 
-spec-requirement-19: While a request is pending, the agent's turn pauses, and the card appears in the conversation where the action would run. The composer is locked: the user can't type or send, but Stop stays available. If the user is in another chat or site, the sidebar shows what it shows for a pending agent question: the "WordPress Studio needs an answer." badge on the chat's row, and on its site's row when that site is collapsed. The card is the only sign of the action: in the conversation UIs and in the terminal, no tool row for it appears until it is approved.
+spec-requirement-19: While a request is pending, the agent's turn pauses, and the card appears in the conversation where the action would run. The composer is locked: the user can't type or send, but Stop stays available. If the user is in another chat or site, the sidebar shows what it shows for a pending agent question: the "WordPress Studio needs an answer." badge on the chat's row, and on its site's row when that site is collapsed. Once the request appears, the card is the only sign of the action: in the conversation UIs and in the terminal, no tool row for it shows until it is approved.
 
-origin: from-intent intent-constraint-11
+origin: from-intent intent-constraint-11, .pipelines/stu-1998-agent-permissions/0-intent/constraint-1.md
 
 observed: read `apps/ui/src/features/chats/session-view/conversation/transcript-items.ts:248-261` and `apps/cli/ai/ui.ts:1902-1906`: a tool's row is drawn from the model's message, before the tool runs. Read `apps/ui/src/features/composer/composer.tsx:572-585`: the composer stays editable while a question is pending. Read `apps/ui/src/features/sidebar/site-list/chat-row.tsx:73,113-122` and `site-section.tsx:77,156-165`: the needs-an-answer badge.
 
@@ -260,6 +262,10 @@ spec-acceptance-criterion-38: Given a running local site whose post 6 is already
 
 spec-acceptance-criterion-39: Given `/taxonomist` run on a local site, when the agent has shown the preview of the approved plan's changes, then it asks the user to confirm them before the run that applies them, whether or not WP-CLI commands are always allowed.
 
+spec-acceptance-criterion-40: Given destructive changes to live WordPress.com sites set to "Always allow", when the agent sends `POST /sites/{site}/delete` (v1.1) through `wpcom_request`, as the relative path `/delete` or as `!/sites/{site}/delete`, then a request asks before it is sent and offers only "Yes, go ahead" and "No, stop", in the conversation UI and in the terminal; and when `studio code --json` sends it from a shell, it is blocked and the WordPress.com site still exists.
+
+spec-acceptance-criterion-41: Given a request to delete a WordPress.com site pending beside a request to install a plugin through `wpcom_request`, when the user chooses "Always allow" on the plugin install, then the plugin installs, and the site deletion's request stays pending until the user answers it.
+
 ## Exclusions
 
 spec-exclusion-1: The agent's Write, Edit, and Bash calls never ask, whatever they change.
@@ -280,6 +286,8 @@ spec-exclusion-8: Nothing undoes what an approved action did; site checkpoints a
 
 spec-exclusion-9: A Studio Cloud machine still running a Studio from before this change runs its agent's actions without requests until it updates.
 
+spec-exclusion-10: A pending request raises no notification, from the operating system or in the terminal; outside its chat, the sidebar badge of spec-requirement-19 is its only sign.
+
 ## Considered and not required
 
 Every case considered and left out, whether because no intended use produces it or because the intent or the scope and present-need guardrails keep it out, with what it would give.
@@ -296,7 +304,8 @@ Every case considered and left out, whether because no intended use produces it 
 - `/taxonomist`'s confirmation after its preview dropped, leaving the request for the run that applies the changes as the only question — would spare one question; not taken because that request can't name what the run will change and reads the same as the preview run's, and it does not appear once WP-CLI commands are always allowed, so dropping the confirmation would take away the one question about the listed changes, which the intent does not ask for.
 - The `/taxonomist` steps that change nothing running without a request: its check that WordPress works, export, backup, preview, and verification — would spare up to five requests during a reorganization the user started; left out because those steps run PHP through `eval` and `eval-file` (observed: read `packages/agent/node/skills/taxonomist/SKILL.md:69,88,111,223,247`), which ask like `eval` (intent-constraint-2), and reworking a skill that reorganizes content on request, not build work, is beyond the intent.
 - A system-prompt rule that "undo" never means deleting a site — would make the model less likely to propose the deletion at all; left out because the gate stops the deletion regardless (intent-constraint-1) and the intent asks for no prompt rule.
-- An OS or terminal notification or sound for a pending request — would reach a user who is outside Studio; left out because pending agent questions raise none in the code at `41b5483cd` or on `trunk` (observed: grep of `apps/` finds Electron notifications only in `apps/studio/src/modules/import-export/lib/ipc-handlers.ts`, and `git log -S` finds no "waiting for your input" outside the intent), and the intent asks for the waiting signals a question fires. A terminal notification, "Studio Code is waiting for your answer", exists only on an unmerged branch (`git show a19bd3e9a`, on `origin/add-agent-notifications-ci`), and an unmerged change stays out.
+- An OS or terminal notification or sound for a pending request — would reach a user who is outside Studio; left out because the intent's waiting signals are the sidebar badge a pending agent question raises today, and no notification is added for requests (`.pipelines/stu-1998-agent-permissions/0-intent/constraint-1.md`). A terminal notification, "Studio Code is waiting for your answer", exists only on an unmerged branch (`git show a19bd3e9a`, on `origin/add-agent-notifications-ci`), and an unmerged change stays out.
+- A gated call's tool row withheld from the moment the model calls the tool, before its request appears — would never show the row while the tool works out whether to ask; left out because the row may show briefly before the request appears, and only once it appears is the card the action's only sign (`.pipelines/stu-1998-agent-permissions/0-intent/constraint-2.md`).
 - The raw WP-CLI command or PHP code shown in the request — would let an expert check it; left out because intent-constraint-10 says requests never show raw command syntax.
 - Requests approved ahead of time through `studio code --json --permission-response` — would let a script answer them; left out because no caller passes the flag (observed: grep finds only its definition, `apps/cli/commands/ai/index.ts:954-986` and `apps/cli/ai/output-adapter.ts:51,171`).
 - "Always allow" scoped to one site or one chat, or a setting that always denies a tool — would let users relax or forbid a tool more narrowly; left out because intent-constraint-5 makes "Always allow" per tool, and no use in the intent or the code asks for narrower scopes or a deny setting.
