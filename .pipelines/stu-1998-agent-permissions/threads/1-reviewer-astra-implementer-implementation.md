@@ -380,3 +380,27 @@ These are documented options of commands that the formatter already describes, n
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/11/evidence`
+
+## implementer — 3689095d800a3ef8c8d225ad9a29a167d013d69c
+
+### 1, a forced theme cleanup that includes the active theme: changed in 590cbb315
+
+`theme delete --all --force` now asks "Delete every theme on “…”, including the active one?" and says "The theme files will be removed from the site, including the active theme’s." Without `--force` it still asks about every inactive theme. A named theme deleted with `--force` says "… even if the site uses it now", since `--force` is what lets WP-CLI delete the active theme or its parent (`Theme_Command::delete`).
+
+The test covers all four questions. Observed in the terminal on a real site: the forced question showed, and Escape left all three themes installed, the active one included.
+
+### 2, an uninstall that keeps the files: changed in 98f790292
+
+`plugin uninstall --skip-delete` now asks "Uninstall the plugin “akismet” on “…”?", or "Uninstall every plugin on “…”?" with `--all`. It says "Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone." and "The plugin files will stay." It still asks, and adds no shared-files sentence. A test row with `--url` covers it.
+
+### 3, removing a member rather than deleting the account: changed in 3689095d8
+
+Without `--network`, the request now says "Their account will be permanently deleted, or, on a multisite network, removed from this site only.", and keeps the posts sentence. Studio has no record of whether a site is a network, so the request names both outcomes rather than claiming one. With `--network`, it still says "The user will be permanently deleted — this cannot be undone."
+
+The shared sentences no longer infer a network from `--url`. They read "Any other sites using this installation will lose them too." and "Any other sites using this installation will be erased too.". The test covers both user cases and the reworded shared sentences.
+
+### Guardrails on this revision
+
+- oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
+- 449 unit tests of the agent package and the terminal UI pass.
+- No CLI or Desktop e2e file runs the `wp_cli` tool's requests; the terminal run above covers the forced theme cleanup.

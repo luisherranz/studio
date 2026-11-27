@@ -137,3 +137,21 @@ with `query.apiNamespace: "wp/v2"` reaches `wp/v2`.
 ```
 
 `wp plugin list --name=hello` read `hello inactive` before and after.
+
+## A forced deletion of every theme (terminal `studio code`, same setup, on "Approvals Probe")
+
+`CALL wp_cli {"nameOrPath":"Approvals Probe","command":"theme delete --all --force"}`, then Escape:
+
+```
+ Delete every theme on “Approvals Probe”, including the active one?
+ The theme files will be removed from the site, including the active theme’s.
+
+   Yes, go ahead
+   Always allow
+   No, stop
+
+ ↑↓ choose · enter confirm · esc No, stop
+ × WP-CLI command denied
+```
+
+`wp theme list` read twentytwentyfive (active), twentytwentyfour and twentytwentythree before and after.
