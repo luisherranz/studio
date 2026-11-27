@@ -6,6 +6,7 @@ export type { HostRemoteSite, HostSite, StudioAgentHost } from './host';
 export type { AskUserHandler, AskUserQuestion, SiteInfo } from './types';
 export type { ImageGenerator } from './image-generation';
 export type { DesignTracksContext } from './design-tracks';
+export type { TurnApprovals } from './runtime/approval-gate';
 
 // Tools a host serves next to Studio's own, such as `studio mcp`'s.
 export {

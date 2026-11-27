@@ -3,6 +3,7 @@
 // types are only used at the type-check boundary (`import type` is erased).
 
 import type { CustomEntry, SessionEntry } from '@earendil-works/pi-coding-agent';
+import type { ApprovalDecision, ApprovalRequest } from '@studio/agent/protocol/approvals';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioChatImageAttachment } from '@studio/agent/protocol/chat-images';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
@@ -16,7 +17,9 @@ export type StudioCustomEntryType =
 	| 'studio.turn_closed'
 	| 'studio.session_context'
 	| 'studio.user_prompt'
-	| 'studio.message_edited';
+	| 'studio.message_edited'
+	| 'studio.approval_request'
+	| 'studio.approval_decision';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -94,6 +97,13 @@ export interface StudioMessageEditedData {
 	originalEntryId: string;
 }
 
+// A request with no decision was left unanswered when its agent ended, unless
+// the run that asked still waits for it.
+export interface StudioApprovalDecisionData {
+	toolCallId: string;
+	decision: ApprovalDecision;
+}
+
 export interface StudioCustomEntryDataMap {
 	'studio.site_selected': StudioSiteSelectedData;
 	'studio.tool_progress': StudioToolProgressData;
@@ -103,6 +113,8 @@ export interface StudioCustomEntryDataMap {
 	'studio.session_context': StudioSessionContextData;
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
+	'studio.approval_request': ApprovalRequest;
+	'studio.approval_decision': StudioApprovalDecisionData;
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

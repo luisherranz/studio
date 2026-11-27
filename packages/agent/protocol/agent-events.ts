@@ -1,3 +1,4 @@
+import type { ApprovalRequest } from '@studio/agent/protocol/approvals';
 import type { JsonEvent } from '@studio/agent/protocol/json-events';
 
 export type AgentEvent =
@@ -19,4 +20,6 @@ export interface ActiveAgentRun {
 	startedAt: number;
 	phase: 'running' | 'interrupting';
 	pendingQuestions?: Extract< JsonEvent, { type: 'question.asked' } >[ 'questions' ];
+	// The approval requests the run waits on, oldest first. Absent from older servers.
+	pendingApprovals?: ApprovalRequest[];
 }

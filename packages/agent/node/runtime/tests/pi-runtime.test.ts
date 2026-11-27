@@ -1,11 +1,17 @@
+import { rmSync } from 'node:fs';
 import { ModelRegistry, SessionManager } from '@earendil-works/pi-coding-agent';
+import {
+	readAlwaysAllowedTools,
+	setToolAlwaysAllowed,
+} from '@studio/common/lib/user-settings/user-preferences';
 import { findAiModel } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
 import { createFakeHost } from '../../tests/fake-host';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
-import type { StudioAgentTurnConfig } from '@studio/agent/node/runtime';
+import type { StudioAgentTurnConfig, StudioAgentTurnHandle } from '@studio/agent/node/runtime';
+import type { ApprovalDecision, ApprovalRequest } from '@studio/agent/protocol/approvals';
 import type { AiModelId } from '@studio/providers';
 
 const mocks = vi.hoisted( () => ( {
@@ -15,6 +21,8 @@ const mocks = vi.hoisted( () => ( {
 	continueEvents: [] as AgentSessionEvent[][],
 	customMessages: [] as Array< { message: unknown; options: unknown } >,
 	onCustomMessage: null as ( () => void ) | null,
+	// Runs while the turn is in progress, as the model's tool calls would.
+	onPrompt: null as ( ( session: FakeSession ) => Promise< void > ) | null,
 	studioRoot: '/tmp/studio-ai-pi-runtime',
 	configRoot: '/tmp/studio-ai-pi-runtime-config',
 } ) );
@@ -147,6 +155,7 @@ class FakeSession {
 	}
 
 	async prompt( _text: string ): Promise< void > {
+		await mocks.onPrompt?.( this );
 		const events = mocks.nextEvents ?? DEFAULT_MOCK_EVENTS;
 		mocks.nextEvents = null;
 		for ( const event of events ) {
@@ -238,6 +247,7 @@ describe( 'pi runtime', () => {
 		mocks.continueEvents = [];
 		mocks.customMessages = [];
 		mocks.onCustomMessage = null;
+		mocks.onPrompt = null;
 		mocks.createAgentSession.mockReset();
 		mocks.createAgentSession.mockImplementation( async ( options: CreateAgentSessionOptions ) => {
 			const session = new FakeSession( options );
@@ -517,5 +527,167 @@ describe( 'pi runtime', () => {
 		expect( modelRegistry.hasConfiguredAuth( options.model! ) ).toBe( true );
 		const auth = await modelRegistry.getApiKeyAndHeaders( options.model! );
 		expect( auth ).toMatchObject( { ok: true, apiKey: tokenWithDollar } );
+	} );
+
+	describe( 'approval requests', () => {
+		type Call = [ name: string, args: Record< string, unknown > ];
+		const text = ( result: { content: Array< { text: string } > } ) => result.content[ 0 ].text;
+		const deleteSite: Call = [ 'site_delete', { nameOrPath: 'My Site' } ];
+
+		// Runs a turn whose model calls `calls` at once, as pi runs one message's tool calls.
+		async function runCalls(
+			calls: Call[],
+			answer?: ( request: ApprovalRequest, turn: StudioAgentTurnHandle ) => void
+		) {
+			const session = newSession();
+			const requested: ApprovalRequest[] = [];
+			const settled: Array< [ string, ApprovalDecision ] > = [];
+			let results: Array< { content: Array< { text: string } > } > = [];
+			mocks.onPrompt = async ( fake ) => {
+				const tools = ( fake.options.customTools ?? [] ) as unknown as RuntimeTool[];
+				results = await Promise.all(
+					calls.map( ( [ name, args ], index ) =>
+						tools.find( ( tool ) => tool.name === name )!.execute( `call-${ index }`, args )
+					)
+				);
+			};
+			const ai = await connect( 'fast' );
+			const turn: StudioAgentTurnHandle = agent.runTurn( {
+				prompt: 'go',
+				ai,
+				session,
+				onEvent: () => {},
+				approvals: answer && {
+					requested: ( request ) => {
+						requested.push( request );
+						answer( request, turn );
+					},
+					settled: ( toolCallId, decision ) => settled.push( [ toolCallId, decision ] ),
+				},
+			} );
+			await turn.result;
+			const entries = session
+				.getEntries()
+				.filter(
+					( entry ) => entry.type === 'custom' && entry.customType.startsWith( 'studio.approval_' )
+				)
+				.map( ( entry ) => ( entry as { customType: string } ).customType );
+			return { results, requested, settled, entries };
+		}
+
+		beforeEach( () => {
+			rmSync( mocks.configRoot, { recursive: true, force: true } );
+			vi.clearAllMocks();
+		} );
+
+		it( 'blocks an action that would ask when no one can approve it, recording nothing', async () => {
+			const { results, entries } = await runCalls( [ deleteSite ] );
+
+			expect( text( results[ 0 ] ) ).toMatch( /^Not run: .*no one is here to give it/ );
+			expect( host.sites.delete ).not.toHaveBeenCalled();
+			expect( entries ).toEqual( [] );
+		} );
+
+		it( 'runs an approved action, and answers a denied one with a result rather than an error', async () => {
+			const { results, requested, settled, entries } = await runCalls(
+				[ deleteSite, [ 'wp_cli', { nameOrPath: 'My Site', command: 'db reset --yes' } ] ],
+				( request, turn ) =>
+					turn.decide( request.toolCallId, request.toolName === 'site_delete' ? 'approve' : 'deny' )
+			);
+
+			expect( host.sites.delete ).toHaveBeenCalledTimes( 1 );
+			expect( host.sites.wpCli ).not.toHaveBeenCalled();
+			expect( text( results[ 1 ] ) ).toMatch( /^Not run: the user declined this action/ );
+			expect( requested.map( ( request ) => request.toolCallId ).sort() ).toEqual( [
+				'call-0',
+				'call-1',
+			] );
+			expect( settled.sort() ).toEqual( [
+				[ 'call-0', 'approve' ],
+				[ 'call-1', 'deny' ],
+			] );
+			expect( entries.sort() ).toEqual( [
+				'studio.approval_decision',
+				'studio.approval_decision',
+				'studio.approval_request',
+				'studio.approval_request',
+			] );
+		} );
+
+		it( 'runs the turn’s other pending calls of a tool the user always allows, and stores it', async () => {
+			const deletePreview = ( host: string ): Call => [ 'preview_delete', { host } ];
+			const announced: string[] = [];
+			const { settled } = await runCalls(
+				[ deletePreview( 'a.wp.build' ), deletePreview( 'b.wp.build' ) ],
+				( request, turn ) => {
+					announced.push( request.toolCallId );
+					// Once both wait, as when the user answers the first of two cards.
+					if ( announced.length === 2 ) {
+						turn.decide( announced[ 0 ], 'always' );
+					}
+				}
+			);
+
+			expect( host.previews.delete ).toHaveBeenCalledTimes( 2 );
+			expect( settled ).toEqual( [
+				[ announced[ 0 ], 'always' ],
+				[ announced[ 1 ], 'approve' ],
+			] );
+			expect( await readAlwaysAllowedTools() ).toEqual( [ 'preview_delete' ] );
+		} );
+
+		it( 'never lets “Always allow” stop site deletions asking', async () => {
+			const { settled } = await runCalls( [ deleteSite, deleteSite ], ( request, turn ) => {
+				if ( request.toolCallId === 'call-0' ) {
+					turn.decide( request.toolCallId, 'always' );
+				} else {
+					setTimeout( () => turn.decide( request.toolCallId, 'deny' ), 10 );
+				}
+			} );
+
+			expect( settled ).toEqual( [
+				[ 'call-0', 'approve' ],
+				[ 'call-1', 'deny' ],
+			] );
+			expect( await readAlwaysAllowedTools() ).toEqual( [] );
+		} );
+
+		it( 'runs a tool the user always allows without asking, until they set it back to ask', async () => {
+			const push: Call = [ 'site_push', { nameOrPath: 'My Site', remoteSite: 'wpcom:111' } ];
+			await setToolAlwaysAllowed( 'site_push', true );
+			// A stored site deletion is never honored.
+			await setToolAlwaysAllowed( 'site_delete', true );
+
+			const allowed = await runCalls( [ push, deleteSite ] );
+			await setToolAlwaysAllowed( 'site_push', false );
+			const asking = await runCalls( [ push ] );
+
+			expect( host.sync.push ).toHaveBeenCalledTimes( 1 );
+			expect( text( allowed.results[ 1 ] ) ).toMatch( /^Not run: / );
+			expect( text( asking.results[ 0 ] ) ).toMatch( /^Not run: / );
+		} );
+
+		it( 'denies every pending request when the turn stops', async () => {
+			let waiting = 0;
+			const { results, settled } = await runCalls(
+				[ deleteSite, deleteSite ],
+				( _request, turn ) => {
+					waiting += 1;
+					if ( waiting === 2 ) {
+						void turn.interrupt();
+					}
+				}
+			);
+
+			expect( host.sites.delete ).not.toHaveBeenCalled();
+			expect( settled.sort() ).toEqual( [
+				[ 'call-0', 'deny' ],
+				[ 'call-1', 'deny' ],
+			] );
+			expect( results.map( text ) ).toEqual( [
+				expect.stringMatching( /^Not run: the user declined/ ),
+				expect.stringMatching( /^Not run: the user declined/ ),
+			] );
+		} );
 	} );
 } );

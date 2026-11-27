@@ -1,0 +1,278 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { getConfigPath } from '@studio/common/lib/config/store';
+import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { studioToolDefinitions } from '@studio/agent/node/tools';
+import { bindTool, type ApprovalGate } from '@studio/agent/node/tools/define-tool';
+import { createFakeHost, fakeRemoteSite, fakeSite } from './fake-host';
+import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { ApprovalRequest } from '@studio/agent/protocol/approvals';
+
+const declined = { content: [ { type: 'text' as const, text: 'Not run: the user declined.' } ] };
+
+let host: StudioAgentHost;
+let configDir: string;
+let asked: ApprovalRequest[];
+// Declines every request, so a tool that asks never acts.
+const gate: ApprovalGate = async ( request ) => {
+	asked.push( request );
+	return declined;
+};
+
+const run = ( name: string, args: Record< string, unknown > ) => {
+	const definition = studioToolDefinitions( host ).find( ( tool ) => tool.name === name )!;
+	return bindTool( definition, host, gate ).execute(
+		'call-1',
+		args as never,
+		new AbortController().signal,
+		() => {}
+	);
+};
+
+beforeEach( () => {
+	host = createFakeHost();
+	asked = [];
+	configDir = mkdtempSync( path.join( os.tmpdir(), 'studio-approval-requests-' ) );
+	process.env.DEV_CONFIG_DIR = configDir;
+	writeFileSync(
+		getConfigPath(),
+		JSON.stringify( {
+			version: 1,
+			providers: {
+				configs: {
+					wpcom: {
+						token: 'token',
+						expiresAt: Date.now() + 60_000,
+						user: { id: 7, email: 'user@example.com', displayName: 'User' },
+					},
+				},
+			},
+			sites: [ { ...fakeSite, port: 8881 } ],
+		} )
+	);
+} );
+
+afterEach( () => {
+	delete process.env.DEV_CONFIG_DIR;
+	rmSync( configDir, { recursive: true, force: true } );
+} );
+
+describe( 'site tools', () => {
+	it( 'asks before each destructive site action and does nothing when it is not approved', async () => {
+		const calls: Array< [ string, Record< string, unknown >, () => unknown ] > = [
+			[ 'site_delete', { nameOrPath: 'My Site' }, () => host.sites.delete ],
+			[ 'preview_delete', { host: 'demo.wp.build' }, () => host.previews.delete ],
+			[ 'site_push', { nameOrPath: 'My Site', remoteSite: 'wpcom:111' }, () => host.sync.push ],
+			[ 'site_pull', { nameOrPath: 'My Site', remoteSite: 'wpcom:111' }, () => host.sync.pull ],
+			[
+				'site_import',
+				{ nameOrPath: 'My Site', importFile: '/backups/site.zip' },
+				() => host.sites.import,
+			],
+		];
+		for ( const [ name, args, action ] of calls ) {
+			expect( await run( name, args ) ).toEqual( { content: declined.content } );
+			expect( action(), name ).not.toHaveBeenCalled();
+		}
+		expect( asked.map( ( request ) => [ request.toolName, request.canAlwaysAllow ] ) ).toEqual( [
+			[ 'site_delete', false ],
+			[ 'preview_delete', true ],
+			[ 'site_push', true ],
+			[ 'site_pull', true ],
+			[ 'site_import', true ],
+		] );
+		expect( asked.every( ( request ) => request.toolCallId === 'call-1' ) ).toBe( true );
+	} );
+
+	it( 'keeps a deleted site’s files unless asked to trash them, and says so in the request', async () => {
+		const approve: ApprovalGate = async ( request ) => {
+			asked.push( request );
+			return undefined;
+		};
+		const definition = studioToolDefinitions( host ).find(
+			( tool ) => tool.name === 'site_delete'
+		)!;
+		const deleteSite = bindTool( definition, host, approve );
+
+		await deleteSite.execute( 'call-1', { nameOrPath: 'My Site' } as never );
+		await deleteSite.execute( 'call-2', { nameOrPath: 'My Site', deleteFiles: true } as never );
+
+		expect( vi.mocked( host.sites.delete ).mock.calls.map( ( call ) => call[ 1 ] ) ).toEqual( [
+			false,
+			true,
+		] );
+		expect( asked.map( ( { title, consequences } ) => ( { title, consequences } ) ) ).toEqual( [
+			{
+				title: 'Delete site “My Site”?',
+				consequences: [
+					'This will remove the site from Studio. Its files will stay on your computer.',
+				],
+			},
+			{
+				title: 'Delete site “My Site”?',
+				consequences: [ 'This will remove the site from Studio and move its files to the trash.' ],
+			},
+		] );
+		expect( asked[ 0 ] ).toMatchObject( {
+			approvedLabel: 'Site deletion approved',
+			deniedLabel: 'Site deletion denied',
+		} );
+	} );
+
+	it( 'counts the preview sites a site deletion takes with it', async () => {
+		vi.mocked( host.previews.list ).mockResolvedValue( [ {}, {} ] as never );
+
+		await run( 'site_delete', { nameOrPath: 'My Site' } );
+
+		expect( asked[ 0 ].consequences ).toEqual( [
+			'This will remove the site from Studio. Its files will stay on your computer.',
+			'2 preview sites will be permanently deleted — this cannot be undone.',
+		] );
+	} );
+
+	it( 'names the remote site of a push or pull, its environment, and its provider', async () => {
+		await rememberRemoteSite( 'wpcom', fakeSite.id, fakeRemoteSite );
+		await rememberRemoteSite( 'wpcom', fakeSite.id, {
+			...fakeRemoteSite,
+			id: 222,
+			name: 'My Staging Site',
+			url: 'https://staging-myprod.wpcomstaging.com',
+			isStaging: true,
+		} );
+		await rememberRemoteSite( 'spacefast', fakeSite.id, {
+			id: 'spc_1',
+			name: 'My Space',
+			url: 'https://my-space.space.fast/',
+			slug: 'my-space',
+			teamId: 'team_1',
+			teamName: 'My Team',
+		} );
+
+		await run( 'site_push', { nameOrPath: 'My Site', remoteSite: 'wpcom:111' } );
+		await run( 'site_pull', {
+			nameOrPath: 'My Site',
+			remoteSite: 'https://staging-myprod.wpcomstaging.com',
+		} );
+		await run( 'site_push', { nameOrPath: 'My Site', remoteSite: 'spacefast:spc_1' } );
+
+		expect(
+			asked.map( ( { title, consequences, deniedLabel } ) => ( {
+				title,
+				consequences,
+				deniedLabel,
+			} ) )
+		).toEqual( [
+			{
+				title: 'Push “My Site” to “My Production Site” (production)?',
+				consequences: [
+					'This will overwrite “My Production Site” (production) with your local site.',
+				],
+				deniedLabel: 'Push to WordPress.com denied',
+			},
+			{
+				title: 'Pull “My Staging Site” (staging) into “My Site”?',
+				consequences: [
+					'This will overwrite “My Site” with the remote site’s content.',
+					'Changes made only on your computer will be lost.',
+				],
+				deniedLabel: 'Pull from WordPress.com denied',
+			},
+			{
+				title: 'Push “My Site” to “My Space”?',
+				consequences: [ 'This will replace what “My Space” shows with a copy of your local site.' ],
+				deniedLabel: 'Push to Spacefast denied',
+			},
+		] );
+	} );
+
+	it( 'looks up a WordPress.com site Studio has no record of, and names it as given when that fails', async () => {
+		vi.mocked( host.wpcom.request ).mockResolvedValueOnce( {
+			name: 'Found Site',
+			is_wpcom_staging_site: false,
+		} );
+
+		await run( 'site_push', { nameOrPath: 'My Site', remoteSite: '999' } );
+		vi.mocked( host.wpcom.request ).mockRejectedValueOnce( new Error( 'Unknown blog' ) );
+		await run( 'site_push', { nameOrPath: 'My Site', remoteSite: 'https://other.example.com' } );
+
+		expect( asked.map( ( request ) => request.title ) ).toEqual( [
+			'Push “My Site” to “Found Site” (production)?',
+			'Push “My Site” to “https://other.example.com”?',
+		] );
+	} );
+} );
+
+describe( 'wp_cli', () => {
+	it.each( [
+		'post delete 1 --force',
+		'db reset --yes',
+		'search-replace Old New',
+		"eval 'echo 1;'",
+		'eval-file tmp/script.php',
+		"post list --exec='echo 1;'",
+		'option get blogname --require=tmp/script.php',
+		'cron event run --due-now',
+		'user delete bob get',
+		'option delete blogname',
+	] )( 'asks before running `%s`, and never runs it unapproved', async ( command ) => {
+		const result = await run( 'wp_cli', { nameOrPath: 'My Site', command } );
+
+		expect( result ).toEqual( { content: declined.content } );
+		expect( asked ).toHaveLength( 1 );
+		expect( host.sites.wpCli ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		'post delete 1',
+		'post list --post_type=page',
+		'post get 5 --field=post_content',
+		'post meta get 5 _thumbnail_id',
+		'option get blogname',
+		'jetpack module list',
+		'wc product list --user=admin',
+		'studio block-type list --namespace=woocommerce',
+		'plugin install woocommerce --activate',
+		'plugin activate woocommerce',
+		'post update 5 tmp/page-home.html',
+		'wc product create --name=Mug --user=admin',
+		'option delete _transient__wc_activation_redirect',
+	] )( 'runs `%s` without asking', async ( command ) => {
+		await run( 'wp_cli', { nameOrPath: 'My Site', command } );
+
+		expect( asked ).toHaveLength( 0 );
+		expect( host.sites.wpCli ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'words requests as concrete questions, never as command syntax', async () => {
+		for ( const command of [
+			'post delete 2 --force',
+			'db reset --yes',
+			"eval 'echo 1;'",
+			'cron event run --due-now',
+		] ) {
+			await run( 'wp_cli', { nameOrPath: 'My Site', command } );
+		}
+
+		expect( asked.map( ( { title, consequences } ) => [ title, ...consequences ] ) ).toEqual( [
+			[
+				'Delete post ID 2 on “My Site”?',
+				'The post will be permanently deleted, skipping the trash — this cannot be undone.',
+			],
+			[
+				'Erase the database of “My Site”?',
+				'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.',
+			],
+			[ 'Run PHP code on “My Site”?', 'Studio can’t tell what this code will change on the site.' ],
+			[
+				'Run a WP-CLI command on “My Site”?',
+				'Studio can’t tell what this command will change on the site.',
+			],
+		] );
+		expect( asked[ 0 ] ).toMatchObject( {
+			canAlwaysAllow: true,
+			deniedLabel: 'WP-CLI command denied',
+		} );
+	} );
+} );

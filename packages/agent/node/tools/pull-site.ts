@@ -1,7 +1,9 @@
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { getProvider, getProviderSites, parseRemoteSite } from '@studio/providers';
+import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
+import { findRemoteTarget, formatRemoteTarget, getProviderLabel } from './remote-target';
 import { textResult } from './utils';
 
 export const pullSiteTool = defineTool(
@@ -10,7 +12,7 @@ export const pullSiteTool = defineTool(
 		'Copies the remote site into the local one, which can take several minutes ' +
 		'depending on site size. ' +
 		'Make sure a local site exists first (create one with site_create if needed); a running local site is stopped during the pull and restarted afterward. ' +
-		'Never call it without explicit user confirmation: it overwrites the local site.',
+		'It overwrites the local site. The user approves the pull when it runs, so never ask them to confirm it first.',
 	{
 		nameOrPath: Type.String( { description: 'The local site name or file system path' } ),
 		remoteSite: Type.String( {
@@ -33,6 +35,25 @@ export const pullSiteTool = defineTool(
 				);
 			}
 			const site = await context.host.sites.resolve( args.nameOrPath );
+			const target = await findRemoteTarget( context.host, site, args.remoteSite );
+			const providerLabel = getProviderLabel( target );
+			const notRun = await context.askApproval( {
+				/* translators: 1: remote site name, with its environment when it has one, 2: local site name */
+				title: sprintf( __( 'Pull %1$s into “%2$s”?' ), formatRemoteTarget( target ), site.name ),
+				consequences: [
+					/* translators: %s: local site name */
+					sprintf( __( 'This will overwrite “%s” with the remote site’s content.' ), site.name ),
+					__( 'Changes made only on your computer will be lost.' ),
+				],
+				canAlwaysAllow: true,
+				/* translators: %s: provider name, such as WordPress.com */
+				approvedLabel: sprintf( __( 'Pull from %s approved' ), providerLabel ),
+				/* translators: %s: provider name, such as WordPress.com */
+				deniedLabel: sprintf( __( 'Pull from %s denied' ), providerLabel ),
+			} );
+			if ( notRun ) {
+				return notRun;
+			}
 			const remoteSite = await context.host.sync.pull(
 				site,
 				args.options ?? 'all',

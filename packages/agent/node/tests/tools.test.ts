@@ -636,7 +636,10 @@ describe( 'Studio AI MCP tools', () => {
 			warnings: [ 'The site files could not be moved to trash.' ],
 		} );
 
-		const result = await getTool( 'site_delete' ).rawHandler( { nameOrPath: 'My Site' } as never );
+		const result = await getTool( 'site_delete' ).rawHandler( {
+			nameOrPath: 'My Site',
+			deleteFiles: true,
+		} as never );
 
 		expect( host.sites.delete ).toHaveBeenCalledWith( mockSite, true, expect.any( Function ) );
 		expect( getTextContent( result ) ).toContain( 'The site files could not be moved to trash.' );

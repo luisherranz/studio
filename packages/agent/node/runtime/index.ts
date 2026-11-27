@@ -53,8 +53,11 @@ import {
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
+import { createApprovalGate, type TurnApprovals } from './approval-gate';
 import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { ApprovalGate } from '@studio/agent/node/tools/define-tool';
 import type { AskUserHandler, SiteInfo } from '@studio/agent/node/types';
+import type { ApprovalDecision } from '@studio/agent/protocol/approvals';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { AiConnection, ThinkingLevel } from '@studio/providers';
 
@@ -180,16 +183,23 @@ export interface StudioAgentTurnConfig {
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
 	onAskUser?: AskUserHandler;
+	// Who answers the approval requests of destructive tools; without them, an
+	// action that would ask is blocked.
+	approvals?: TurnApprovals;
 	onEvent: ( event: AgentSessionEvent ) => void;
 }
 
 interface ResolvedStudioAgentTurnConfig extends StudioAgentTurnConfig {
 	host: StudioAgentHost;
+	approvalGate: ApprovalGate;
 }
 
 export interface StudioAgentTurnHandle {
 	result: Promise< void >;
+	// Stops the turn, denying the approval requests it waits on.
 	interrupt(): Promise< void >;
+	// Answers a pending approval request; one already settled, or unknown, is ignored.
+	decide( toolCallId: string, decision: ApprovalDecision ): void;
 	/** Whether `name` is one of the turn's registered tools, not a name the model made up. */
 	hasTool( name: string ): boolean;
 }
@@ -200,7 +210,12 @@ export function runStudioAgentTurn(
 ): StudioAgentTurnHandle {
 	const controller = new AbortController();
 	let activeSession: AgentSession | undefined;
-	const resolvedConfig: ResolvedStudioAgentTurnConfig = { ...config, host };
+	const gate = createApprovalGate( config.session, config.approvals );
+	const resolvedConfig: ResolvedStudioAgentTurnConfig = {
+		...config,
+		host,
+		approvalGate: gate.ask,
+	};
 
 	if ( ! fs.existsSync( host.sitesRoot ) ) {
 		fs.mkdirSync( host.sitesRoot, { recursive: true } );
@@ -213,9 +228,11 @@ export function runStudioAgentTurn(
 	return {
 		result,
 		async interrupt() {
+			gate.denyAll();
 			controller.abort();
 			await activeSession?.abort();
 		},
+		decide: gate.decide,
 		hasTool( name ) {
 			return activeSession?.getAllTools().some( ( tool ) => tool.name === name ) ?? false;
 		},
@@ -583,6 +600,7 @@ function buildAgentTools(
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
+		approvalGate: config.approvalGate,
 		tracks: getAiTracksIdentity( config.session.getSessionId() ),
 		userSkills,
 	} ) as unknown as AgentToolAny[];

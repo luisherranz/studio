@@ -37,6 +37,7 @@ import { runWpCliTool } from './wp-cli';
 import { createWpcomRequestTool, WPCOM_REQUEST_TOOL_NAME } from './wpcom-request';
 import type {
 	AnyStudioAgentTool,
+	ApprovalGate,
 	StudioToolDefinition,
 	StudioToolResultDetails,
 } from './define-tool';
@@ -95,6 +96,8 @@ export interface StudioToolsOptions {
 	// How a local image is linked in the agent's reply so the host shows it to the user.
 	// Set by hosts without Studio's chat UI, which shows images as chat artifacts instead.
 	imageLink?: ( file: string ) => string;
+	// Answers the approval requests of a conversation turn's destructive tools.
+	approvalGate?: ApprovalGate;
 }
 
 // The Studio tools, bound to `host`. Visual results show in the conversation
@@ -134,7 +137,7 @@ export function resolveStudioTools(
 				tracks: options.tracks,
 			} );
 		}
-		return [ withChatArtifactEmission( bindTool( tool, host ), host.ui ) ];
+		return [ withChatArtifactEmission( bindTool( tool, host, options.approvalGate ), host.ui ) ];
 	} );
 }
 
@@ -147,7 +150,7 @@ export function resolveConversationTools(
 		tracks,
 		userSkills,
 		...options
-	}: Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' > & {
+	}: Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' | 'approvalGate' > & {
 		onAskUser?: AskUserHandler;
 		tracks: DesignTracksContext;
 		// The user's own skills, for the active site and for all sites, offered next to Studio's.

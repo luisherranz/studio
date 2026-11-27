@@ -1,6 +1,7 @@
 import { Type, type Static, type TObject, type TProperties } from 'typebox';
 import type { AgentTool, AgentToolUpdateCallback } from '@earendil-works/pi-agent-core';
 import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { ApprovalRequest } from '@studio/agent/protocol/approvals';
 import type { StudioChatArtifactWidgetDraft } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioToolProgressUpdate } from '@studio/agent/protocol/tool-progress';
 
@@ -43,13 +44,26 @@ export interface StudioToolResultDetails {
 	pending?: Promise< string | undefined >;
 }
 
+// What a gated tool says about the call it asks approval for; the binding adds
+// the call's id and the tool's name.
+export type ApprovalAsk = Omit< ApprovalRequest, 'toolCallId' | 'toolName' >;
+
+// Answers a tool's approval request: nothing when the call may run, otherwise
+// the "Not run:" result the tool returns without acting.
+export type ApprovalGate = ( request: ApprovalRequest ) => Promise< ToolResult | undefined >;
+
 interface ToolContext {
 	host: StudioAgentHost;
 	onProgress: ( message: string, update?: boolean ) => void;
+	// A destructive tool asks once it has resolved what it acts on, and returns
+	// the result it gets back, if any, without acting.
+	askApproval: ( request: ApprovalAsk ) => Promise< ToolResult | undefined >;
 }
 
 // What a caller of a bound tool passes; the host is already bound.
 type CallContext = Pick< ToolContext, 'onProgress' >;
+
+const runWithoutAsking = async () => undefined;
 
 export type ToolHandler< TProps extends TProperties > = (
 	args: Static< TObject< TProps > >,
@@ -166,21 +180,31 @@ export function defineTool< TProps extends TProperties >(
 	};
 }
 
+// `gate` answers the approval requests of the calls pi runs; without one, and
+// for `rawHandler`, which `studio mcp` dispatches, every call runs.
 export function bindTool< TProps extends TProperties >(
 	{ handler, ...tool }: StudioToolDefinition< TProps >,
-	host: StudioAgentHost
+	host: StudioAgentHost,
+	gate?: ApprovalGate
 ): StudioAgentTool< TProps > {
 	return {
 		...tool,
 		rawHandler: ( args, context ) =>
-			handler( args, { host, onProgress: context?.onProgress ?? ( () => {} ) } ),
-		execute: async ( _toolCallId, params, _signal, onUpdate ) => {
+			handler( args, {
+				host,
+				onProgress: context?.onProgress ?? ( () => {} ),
+				askApproval: runWithoutAsking,
+			} ),
+		execute: async ( toolCallId, params, _signal, onUpdate ) => {
 			const context: ToolContext = {
 				host,
 				onProgress: ( message, update ) => {
 					const details: StudioToolProgressUpdate = { studioProgress: { message, update } };
 					onUpdate?.( { content: [], details } );
 				},
+				askApproval: gate
+					? ( request ) => gate( { ...request, toolCallId, toolName: tool.name } )
+					: runWithoutAsking,
 			};
 			const result = await handler( params as never, context );
 			const details: StudioToolResultDetails | undefined =

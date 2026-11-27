@@ -1,6 +1,8 @@
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { defineTool, REMOTE_OVERWRITE } from './define-tool';
+import { defineTool, REMOTE_OVERWRITE, type ApprovalAsk } from './define-tool';
 import { getUnsupportedWpCliPostContentMessage } from './wp-cli-post-content';
+import type { HostSite } from '@studio/agent/node/host';
 
 // Split a shell-ish command into args, respecting quotes. Quotes are only
 // recognized at arg start or right after `=` so values like `Ember & Oak`
@@ -139,6 +141,173 @@ function getUnsupportedWpCliOptionMessage( args: string[] ): string | null {
 	return `Unsupported WP-CLI option "${ unsupportedOption }": use ASCII hyphens, for example "--porcelain", not a typographic dash.`;
 }
 
+// WP-CLI's object commands, nested ones included, whose `list` and `get` subcommands only read.
+const READ_GROUPS = new Set( [
+	'cache',
+	'cap',
+	'cli alias',
+	'comment',
+	'comment meta',
+	'config',
+	'cron event',
+	'cron schedule',
+	'embed handler',
+	'embed provider',
+	'jetpack module',
+	'language core',
+	'language plugin',
+	'language theme',
+	'media',
+	'menu',
+	'menu item',
+	'menu location',
+	'network meta',
+	'option',
+	'package',
+	'plugin',
+	'post',
+	'post meta',
+	'post term',
+	'post-type',
+	'rewrite',
+	'role',
+	'sidebar',
+	'site',
+	'site meta',
+	'site option',
+	'studio block-type',
+	'super-admin',
+	'taxonomy',
+	'term',
+	'term meta',
+	'theme',
+	'theme mod',
+	'transient',
+	'user',
+	'user application-password',
+	'user meta',
+	'user session',
+	'user signup',
+	'user term',
+	'widget',
+] );
+
+// The commands the agent's skills build sites with.
+const BUILDING_COMMANDS = new Set( [
+	'plugin install',
+	'plugin activate',
+	'jetpack module activate',
+	'theme activate',
+	'option update',
+	'post create',
+	'post update',
+	'post meta update',
+	'media import',
+	'term create',
+	'term update',
+	'wc product create',
+	'wc product_cat create',
+] );
+
+const isFlag = ( arg: string, name: string ) =>
+	arg === `--${ name }` || arg.startsWith( `--${ name }=` );
+
+/**
+ * Whether a command runs without the user's approval: it reads, builds, or moves posts to the
+ * trash. Anything else asks, commands Studio doesn't recognize included, and so does any command
+ * that runs PHP the agent supplies.
+ */
+function isRoutineCommand( args: string[] ): boolean {
+	if ( args.some( ( arg ) => isFlag( arg, 'exec' ) || isFlag( arg, 'require' ) ) ) {
+		return false;
+	}
+	const words = args.filter( ( arg ) => ! arg.startsWith( '-' ) );
+	const command = ( depth: number ) => words.slice( 0, depth ).join( ' ' );
+	// `list` and `get` count only as the subcommand of a group, never as an argument.
+	const reads = [ 1, 2 ].some(
+		( depth ) =>
+			( words[ depth ] === 'list' || words[ depth ] === 'get' ) &&
+			( READ_GROUPS.has( command( depth ) ) || ( depth === 2 && words[ 0 ] === 'wc' ) )
+	);
+	if ( reads || BUILDING_COMMANDS.has( command( 2 ) ) || BUILDING_COMMANDS.has( command( 3 ) ) ) {
+		return true;
+	}
+	if ( command( 2 ) === 'option delete' ) {
+		const options = words.slice( 2 );
+		return options.length > 0 && options.every( ( option ) => option.startsWith( '_transient_' ) );
+	}
+	return command( 2 ) === 'post delete' && ! args.some( ( arg ) => isFlag( arg, 'force' ) );
+}
+
+// The approval request of a command that isn't routine, in words rather than command syntax.
+function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
+	const words = args.filter( ( arg ) => ! arg.startsWith( '-' ) );
+	const command = words.slice( 0, 2 ).join( ' ' );
+	const ids = words.slice( 2 );
+	const rows = {
+		canAlwaysAllow: true,
+		approvedLabel: __( 'WP-CLI command approved' ),
+		deniedLabel: __( 'WP-CLI command denied' ),
+	};
+	if (
+		[ 'eval', 'eval-file', 'shell' ].includes( words[ 0 ] ) ||
+		args.some( ( arg ) => isFlag( arg, 'exec' ) || isFlag( arg, 'require' ) )
+	) {
+		return {
+			/* translators: %s: site name */
+			title: sprintf( __( 'Run PHP code on “%s”?' ), site.name ),
+			consequences: [ __( 'Studio can’t tell what this code will change on the site.' ) ],
+			...rows,
+		};
+	}
+	if ( command === 'post delete' && ids.length && ids.every( ( id ) => /^\d+$/.test( id ) ) ) {
+		return {
+			title: sprintf(
+				/* translators: 1: comma-separated post IDs, 2: site name */
+				_n( 'Delete post ID %1$s on “%2$s”?', 'Delete post IDs %1$s on “%2$s”?', ids.length ),
+				ids.join( ', ' ),
+				site.name
+			),
+			consequences: [
+				_n(
+					'The post will be permanently deleted, skipping the trash — this cannot be undone.',
+					'The posts will be permanently deleted, skipping the trash — this cannot be undone.',
+					ids.length
+				),
+			],
+			...rows,
+		};
+	}
+	if ( command === 'db reset' ) {
+		return {
+			/* translators: %s: site name */
+			title: sprintf( __( 'Erase the database of “%s”?' ), site.name ),
+			consequences: [
+				__(
+					'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.'
+				),
+			],
+			...rows,
+		};
+	}
+	if ( words[ 0 ] === 'search-replace' ) {
+		return {
+			/* translators: %s: site name */
+			title: sprintf( __( 'Search and replace text in the database of “%s”?' ), site.name ),
+			consequences: [
+				__( 'Every match in the site’s database will be rewritten — this cannot be undone.' ),
+			],
+			...rows,
+		};
+	}
+	return {
+		/* translators: %s: site name */
+		title: sprintf( __( 'Run a WP-CLI command on “%s”?' ), site.name ),
+		consequences: [ __( 'Studio can’t tell what this command will change on the site.' ) ],
+		...rows,
+	};
+}
+
 export const runWpCliTool = defineTool(
 	'wp_cli',
 	'Runs a WP-CLI command on a specific WordPress site. The site must be running (site_start if needed). ' +
@@ -146,7 +315,8 @@ export const runWpCliTool = defineTool(
 		'The command takes literal arguments, not shell syntax — never use shell substitution or shell syntax such as `$(cat file)`, backticks, pipes, redirection, or environment variables to provide post content. ' +
 		'For large post content, write the validated markup to a scratch file inside the site directory and pass its path to `post create <file>` (or `post update <id> <file>`) — this avoids the OS command-length limit. For smaller content you may instead pass it inline with `--post_content=...` as the final argument. ' +
 		'Studio sites use SQLite, not MySQL (the database file is `<site-path>/wp-content/database/.ht.sqlite`): `db query` and the other `db` subcommands do not work, so query WordPress data with object commands such as `post list`, `option get`, or `user list`. ' +
-		'Users can browse the database themselves with phpMyAdmin from the site overview in the Studio app while the site is running, or with `sqlite3 <site-path>/wp-content/database/.ht.sqlite` (pre-installed on macOS).',
+		'Users can browse the database themselves with phpMyAdmin from the site overview in the Studio app while the site is running, or with `sqlite3 <site-path>/wp-content/database/.ht.sqlite` (pre-installed on macOS). ' +
+		'Commands that only read, build the site, or move posts to the trash run at once; the user approves any other command when it runs, so never ask them to confirm it first.',
 	{
 		nameOrPath: Type.String( { description: 'The site name or file system path to the site' } ),
 		command: Type.String( {
@@ -166,6 +336,13 @@ export const runWpCliTool = defineTool(
 			const unsupportedPostContentMessage = getUnsupportedWpCliPostContentMessage( wpCliArgs );
 			if ( unsupportedPostContentMessage ) {
 				throw new Error( unsupportedPostContentMessage );
+			}
+
+			if ( ! isRoutineCommand( wpCliArgs ) ) {
+				const notRun = await context.askApproval( describeCommand( wpCliArgs, site ) );
+				if ( notRun ) {
+					return notRun;
+				}
 			}
 
 			const { exitCode, stdout, stderr } = await context.host.sites.wpCli( site, wpCliArgs );

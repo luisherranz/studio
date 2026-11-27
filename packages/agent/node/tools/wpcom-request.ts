@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { getRemoteSites } from '@studio/common/lib/remote-sites';
+import { __, sprintf } from '@wordpress/i18n';
 import { Type, type Static, type TObjectOptions, type TSchema } from 'typebox';
-import { defineTool, REMOTE_OVERWRITE } from './define-tool';
+import { defineTool, REMOTE_OVERWRITE, type ApprovalAsk } from './define-tool';
 import { textResult } from './utils';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 
@@ -156,6 +158,138 @@ async function resolveRequestBody(
 	return mergeBodyFiles( host, body, bodyFiles );
 }
 
+// The change a request makes that asks for approval first.
+type LiveChange =
+	| { kind: 'delete' }
+	| { kind: 'install' | 'activate' | 'deactivate' | 'remove'; plugin?: string }
+	| { kind: 'switch-theme'; theme: string };
+
+function pluginName( value: unknown ): string | undefined {
+	if ( typeof value !== 'string' || ! value ) {
+		return undefined;
+	}
+	try {
+		return decodeURIComponent( value ).split( '/' )[ 0 ];
+	} catch {
+		return value;
+	}
+}
+
+/**
+ * The change a request makes to the site, when it asks for approval: any `DELETE`, and a `POST`
+ * or `PUT` that installs, activates, deactivates, or removes a plugin, or switches the theme,
+ * in the v1.1 or the `wp/v2` API. `path` is the one sent, compared without its API namespace,
+ * inline query, or trailing slash.
+ */
+function findLiveChange(
+	method: string,
+	fullPath: string,
+	body: Record< string, unknown > | undefined
+): LiveChange | undefined {
+	if ( method === 'DELETE' ) {
+		return { kind: 'delete' };
+	}
+	if ( ! body ) {
+		return undefined;
+	}
+	const sitePath = fullPath
+		.split( '?' )[ 0 ]
+		.replace( /^\/(?:wp|wpcom|rest)\/v[\d.]+(?=\/)/, '' )
+		.replace( /\/+$/, '' );
+	const [ , resource, rest ] =
+		sitePath.match( /^\/sites\/[^/]+\/(plugins|themes)(?:\/(.+))?$/ ) ?? [];
+	if ( resource === 'themes' ) {
+		return rest === 'mine' && 'theme' in body
+			? { kind: 'switch-theme', theme: String( body.theme ) }
+			: undefined;
+	}
+	if ( resource !== 'plugins' ) {
+		return undefined;
+	}
+	if ( ! rest ) {
+		return { kind: 'install', plugin: pluginName( body.slug ) };
+	}
+	if ( rest.endsWith( '/install' ) ) {
+		return { kind: 'install', plugin: pluginName( rest.slice( 0, -'/install'.length ) ) };
+	}
+	if ( rest.endsWith( '/delete' ) ) {
+		return { kind: 'remove', plugin: pluginName( rest.slice( 0, -'/delete'.length ) ) };
+	}
+	// v1.1 sets `active`; `wp/v2` sets `status` to "active", "network-active", or "inactive".
+	if ( 'active' in body || 'status' in body ) {
+		const active = 'active' in body ? Boolean( body.active ) : body.status !== 'inactive';
+		return { kind: active ? 'activate' : 'deactivate', plugin: pluginName( rest ) };
+	}
+	return undefined;
+}
+
+// The site's name from its connection to a local site; otherwise from WordPress.com, or its ID.
+async function findSiteName( host: StudioAgentHost, siteId: number ): Promise< string > {
+	const connected = ( await getRemoteSites( 'wpcom' ).catch( () => [] ) ).find(
+		( remote ) => String( remote.id ) === String( siteId )
+	);
+	if ( connected ) {
+		return connected.name;
+	}
+	const found = ( await host.wpcom
+		.request( 'GET', `/sites/${ siteId }`, { fields: 'name' } )
+		.catch( () => undefined ) ) as { name?: unknown } | undefined;
+	return typeof found?.name === 'string' && found.name ? found.name : String( siteId );
+}
+
+function describeLiveChange( change: LiveChange, site: string ): ApprovalAsk {
+	const request = ( title: string, consequence: string ): ApprovalAsk => ( {
+		title,
+		consequences: [ consequence ],
+		canAlwaysAllow: true,
+		approvedLabel: __( 'Live site change approved' ),
+		deniedLabel: __( 'Live site change denied' ),
+	} );
+	switch ( change.kind ) {
+		case 'delete':
+			return request(
+				/* translators: %s: site name */
+				sprintf( __( 'Delete content from “%s”?' ), site ),
+				__(
+					'This changes the live site right away, and Studio can’t tell whether what it deletes can be restored.'
+				)
+			);
+		case 'switch-theme':
+			return request(
+				/* translators: 1: site name, 2: theme name */
+				sprintf( __( 'Switch “%1$s” to the theme “%2$s”?' ), site, change.theme ),
+				__( 'Every visitor will see the live site’s new design right away.' )
+			);
+		case 'install':
+			return request(
+				change.plugin
+					? /* translators: 1: plugin name, 2: site name */
+					  sprintf( __( 'Install the plugin “%1$s” on “%2$s”?' ), change.plugin, site )
+					: /* translators: %s: site name */
+					  sprintf( __( 'Install a plugin on “%s”?' ), site ),
+				__( 'The plugin will be added to the live site right away.' )
+			);
+		case 'activate':
+			return request(
+				/* translators: 1: plugin name, 2: site name */
+				sprintf( __( 'Activate the plugin “%1$s” on “%2$s”?' ), change.plugin ?? '', site ),
+				__( 'Visitors to the live site will see its effects right away.' )
+			);
+		case 'deactivate':
+			return request(
+				/* translators: 1: plugin name, 2: site name */
+				sprintf( __( 'Deactivate the plugin “%1$s” on “%2$s”?' ), change.plugin ?? '', site ),
+				__( 'What it adds will stop working on the live site right away.' )
+			);
+		case 'remove':
+			return request(
+				/* translators: 1: plugin name, 2: site name */
+				sprintf( __( 'Delete the plugin “%1$s” from “%2$s”?' ), change.plugin ?? '', site ),
+				__( 'Its files will be removed from the live site.' )
+			);
+	}
+}
+
 export const WPCOM_REQUEST_TOOL_NAME = 'wpcom_request';
 
 /**
@@ -171,7 +305,8 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 			'Defaults to the WordPress REST API (wp/v2). Use this to manage posts, pages, templates, template parts, ' +
 			'media, plugins, themes, settings, and any other site resource. ' +
 			'The path is relative to /sites/{siteId}/ — for example, pass "/posts" to call /wp/v2/sites/{siteId}/posts. ' +
-			'For non-site endpoints, start the path with "!" (e.g., "!/me") to use an absolute path.',
+			'For non-site endpoints, start the path with "!" (e.g., "!/me") to use an absolute path. ' +
+			'Deletes, plugin installs, activations, deactivations, and removals, and theme switches ask the user for approval when they run, so never ask them to confirm first.',
 		{
 			siteId: Type.Number( { description: 'The WordPress.com site ID.' } ),
 			method: Type.Enum( [ 'GET', 'POST', 'PUT', 'DELETE' ], {
@@ -215,7 +350,7 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 				} )
 			),
 		},
-		async ( args, { host } ) => {
+		async ( args, { host, askApproval } ) => {
 			try {
 				let fullPath: string;
 				if ( args.path.startsWith( '!' ) ) {
@@ -237,14 +372,19 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 				if ( ! hasBody && ( args.bodyFile || args.bodyFiles ) ) {
 					throw new Error( 'bodyFile and bodyFiles can only be used with POST or PUT requests.' );
 				}
-				const result: ApiResponse = await host.wpcom.request(
-					method,
-					fullPath,
-					queryParams,
-					hasBody
-						? await resolveRequestBody( host, args.body, args.bodyFile, args.bodyFiles )
-						: undefined
-				);
+				const body = hasBody
+					? await resolveRequestBody( host, args.body, args.bodyFile, args.bodyFiles )
+					: undefined;
+				const change = findLiveChange( method, fullPath, body );
+				if ( change ) {
+					const notRun = await askApproval(
+						describeLiveChange( change, await findSiteName( host, args.siteId ) )
+					);
+					if ( notRun ) {
+						return notRun;
+					}
+				}
+				const result: ApiResponse = await host.wpcom.request( method, fullPath, queryParams, body );
 
 				const compacted = stripOversizedFields( result );
 				return textResult( JSON.stringify( compacted ) );

@@ -1,4 +1,5 @@
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
+import type { ApprovalDecision, ApprovalRequest } from '@studio/agent/protocol/approvals';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 
 export type TurnCompletedStatus = 'success' | 'error' | 'paused' | 'max_turns';
@@ -22,6 +23,13 @@ export type JsonEvent =
 				options: Array< { label: string; description: string; image?: string } >;
 				multiSelect?: boolean;
 			} >;
+	  }
+	| { type: 'approval.requested'; timestamp: string; request: ApprovalRequest }
+	| {
+			type: 'approval.settled';
+			timestamp: string;
+			toolCallId: string;
+			decision: ApprovalDecision;
 	  }
 	| { type: 'preview.reload'; timestamp: string }
 	| { type: 'turn.started'; timestamp: string }
