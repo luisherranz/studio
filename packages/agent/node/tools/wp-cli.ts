@@ -501,6 +501,15 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 			break;
 		}
 		case 'theme delete':
+			// `--force` deletes the active theme and its parent too, which WP-CLI otherwise skips.
+			if ( has( 'all' ) && has( 'force' ) ) {
+				return ask(
+					/* translators: %s: site name */
+					sprintf( __( 'Delete every theme on “%s”, including the active one?' ), siteName ),
+					__( 'The theme files will be removed from the site, including the active theme’s.' ),
+					...sharedFiles
+				);
+			}
 			if ( has( 'all' ) ) {
 				return ask(
 					/* translators: %s: site name */
@@ -521,7 +530,13 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 						quoted( names ),
 						siteName
 					),
-					__( 'The theme files will be removed from the site.' ),
+					has( 'force' )
+						? _n(
+								'The theme files will be removed from the site, even if the site uses it now.',
+								'The theme files will be removed from the site, even if the site uses one of them now.',
+								names.length
+						  )
+						: __( 'The theme files will be removed from the site.' ),
 					...sharedFiles
 				);
 			}

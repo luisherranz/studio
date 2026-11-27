@@ -446,6 +446,9 @@ describe( 'wp_cli', () => {
 			'plugin delete akismet hello',
 			'plugin uninstall akismet',
 			'theme delete twentytwenty',
+			'theme delete twentytwenty --force',
+			'theme delete --all',
+			'theme delete --all --force',
 			'user delete bob --reassign=1',
 			'term delete category 3',
 			'comment delete 4',
@@ -488,6 +491,18 @@ describe( 'wp_cli', () => {
 			[
 				'Delete the theme “twentytwenty” from “My Site”?',
 				'The theme files will be removed from the site.',
+			],
+			[
+				'Delete the theme “twentytwenty” from “My Site”?',
+				'The theme files will be removed from the site, even if the site uses it now.',
+			],
+			[
+				'Delete every inactive theme on “My Site”?',
+				'The theme files will be removed from the site.',
+			],
+			[
+				'Delete every theme on “My Site”, including the active one?',
+				'The theme files will be removed from the site, including the active theme’s.',
 			],
 			[
 				'Delete the user “bob” from “My Site”?',
