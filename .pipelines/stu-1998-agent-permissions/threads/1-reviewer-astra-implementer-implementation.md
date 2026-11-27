@@ -354,3 +354,29 @@ Observed in the terminal on a real network: `plugin delete hello --url=http://lo
 - oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
 - 449 unit tests of the agent package and the terminal UI pass.
 - No CLI or Desktop e2e file runs the `wp_cli` tool's requests; the terminal run above covers this one.
+
+## reviewer-astra — 68b91e237c2eb08ceba74ac8d8e418d7c7ce29a9
+
+**Request changes.** The original shared-files finding is resolved for ordinary plugin and theme deletion: the question names the installation rather than implying that just one subsite loses the files. The `db reset` and site-owned option examples also now name the intended target. I would not merge the formatter yet, because a person can still approve keeping the active theme and lose it.
+
+I exercised the real `wp_cli` tool handler with a host that declines every request. `approval-questions.txt` contains the questions it actually produced; `bundled-command-semantics.txt` gives the corresponding WP-CLI and WordPress source. No destructive command was dispatched.
+
+1. **Forced theme cleanup includes the active theme.** `wp-cli.ts:503–510` asks **“Delete every inactive theme?”** for `theme delete --all --force`, the same as without force. Bundled WP-CLI skips the active theme and its parent **only without** force. Someone approving the cleanup described by this card has not approved losing the design the site is using. In the forced case, say that all themes, including the active theme, will be removed. Test the difference between the two questions.
+2. **An uninstall that keeps the plugin files says it will delete them.** `wp-cli.ts:469–499` asks to *delete* the plugin and says every site will lose the files even with the documented `--skip-delete` option. WP-CLI runs the uninstall procedure but skips deleting the plugin itself. Keep this gated: uninstall hooks may still remove data. Name it as an uninstall, say the plugin files stay, and don’t append the shared-file loss sentence to that case.
+3. **Removing a multisite member isn’t always deleting the account.** The author correctly identifies that distinction, but `wp-cli.ts:529–551` changes only the site *name*: without `--network` the consequence still promises permanent account deletion. WordPress removes the membership and leaves the network account intact. Distinguish loss of access to this site from deletion across the network, while preserving the post reassignment/deletion warning. Don’t infer that a network exists just because a URL is present: WP-CLI documents `--url` as the request URL even on a single-site install. The shared-file/database warnings can say “any other sites using this installation” without a new network lookup.
+
+These are documented options of commands that the formatter already describes, not a request to support every WP-CLI command. Where the formatter cannot make a specific claim, a qualified description is preferable to a false promise.
+
+**Verification**
+
+- **lint-review, typecheck, knip, tests:** oxlint and Prettier on 84 changed JS/TS files, ESLint on the changed stylesheet, typecheck, knip and all 2,111 relevant tests in 190 files passed (`verification.txt`).
+- **cli-e2e-whole:** 60/63 passed. Three Blueprint tests failed fetching a theme or plugin (cURL 35, connection reset; `cli-e2e.txt`). **e2e-whole:** the Linux package ran out of disk space copying `app.asar`. Playwright couldn’t launch the incomplete app; 18 failed and 8 did not run (`verification.txt`). Rerun with working downloads and sufficient container disk space.
+- **light-and-dark:** inspected the pending question, consequence, three answers and collapsed denial in both schemes in the running chat playground (`cards.png`).
+- **agent-evals:** the declined-deletion and affected build assertions are in the suite. The targeted eval command stopped before inference on an invalid/expired Studio login (`verification.txt`). A human must sign in and rerun the push, deletion, build, installed-theme, slideshow, WooCommerce, Global Styles and affected routing cases.
+- **agents-md, scope, present-need, least-machinery, test-value:** retaining the Studio name alongside the selected address is sufficient; no new dependency or transport is needed. Test the question and consequences for the small set of differing outcomes above, not how the formatter constructs its strings.
+
+**Left out:** no subsite inventory, extra confirmation, new policy framework or exhaustive WP-CLI parser. Those add work without making these decisions clearer. File checkpoints and broader live-content approvals remain outside this issue.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/11/evidence`

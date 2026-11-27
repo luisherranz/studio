@@ -1,0 +1,14 @@
+Changed 84 JS/TS files and one stylesheet.
+oxlint: pass
+All matched files use Prettier code style!
+eslint: pass
+typecheck: pass
+knip: pass
+ Test Files  190 passed (190)
+      Tests  2111 passed (2111)
+
+✖ Finalizing package [FAILED: ENOSPC: no space left on device, copyfile '/tmp/electron-packager/tmp-etaxu9/resources/app.asar' -> '/work/apps/studio/out/Studio-linux-arm64/resources/app.asar']
+    Error: Could not read package.json in /work/apps/studio/out/Studio-linux-arm64/resources: ENOENT: no such file or directory, open '/work/apps/studio/out/Studio-linux-arm64/resources/app/package.json'. If that file exists and is valid, we may not handle this Electron layout on Linux yet - please submit a bug report or pull request!
+  18 failed
+  8 did not run
+[env] `studio auth status` finds the owner's login from <Studio login file> invalid or expired. Owner: run `studio auth login` in your own Studio (or log in from the Studio app), then run the evals again. Agents cannot log in themselves: `open` is shimmed for them.

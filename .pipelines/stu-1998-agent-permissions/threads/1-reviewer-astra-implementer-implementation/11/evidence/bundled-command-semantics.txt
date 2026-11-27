@@ -1,0 +1,23 @@
+extension-command/src/Theme_Command.php (bundled WP-CLI)
+  788: * : To delete active theme use this.
+  814: if ( $this->is_active_theme( $theme ) && ! $force ) {
+  822: if ( $this->is_active_parent_theme( $theme ) && ! $force ) {
+  830: $r = delete_theme( $theme_slug );
+
+extension-command/src/Plugin_Command.php (bundled WP-CLI)
+  1148: * : If set, the plugin files will not be deleted. Only the uninstall procedure
+  1234: if ( ! Utils\get_flag_value( $assoc_args, 'skip-delete' ) ) {
+  1245: WP_CLI::log( "Ran uninstall procedure for '$plugin->name' plugin without deleting." );
+
+entity-command/src/User_Command.php (bundled WP-CLI)
+  253: * : On multisite, delete the user from the entire network.
+  276: $network  = Utils\get_flag_value( $assoc_args, 'network' ) && is_multisite();
+  300: $result  = wpmu_delete_user( $user_id );
+  306: $result  = wp_delete_user( $user_id, $reassign );
+
+wp-files/latest/wordpress/wp-admin/includes/user.php
+  442: remove_user_from_blog( $id, get_current_blog_id() );
+  457: * Note that on a Multisite installation the user may not have been deleted from
+
+Bundled WP-CLI php/config-spec.php
+  13: 'desc'    => 'Pretend request came from given URL. In multisite, this argument is how the target site is specified.',

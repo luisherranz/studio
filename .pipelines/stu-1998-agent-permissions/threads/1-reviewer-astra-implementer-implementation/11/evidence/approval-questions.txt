@@ -1,0 +1,23 @@
+plugin delete akismet --url=http://example.test/sub/
+  Delete the plugin “akismet” from “Review installation”?
+  The plugin files will be removed from the site.
+  Every site on the network shares these files and will lose them.
+option delete blogname --url=http://example.test/sub/
+  Delete the option “blogname” on “example.test/sub”?
+  The setting will be permanently deleted — this cannot be undone.
+theme delete --all --force
+  Delete every inactive theme on “Review installation”?
+  The theme files will be removed from the site.
+plugin uninstall akismet --skip-delete --url=http://example.test/sub/
+  Delete the plugin “akismet” from “Review installation”?
+  The plugin files will be removed, along with any data the plugins delete when they uninstall — this cannot be undone.
+  Every site on the network shares these files and will lose them.
+user delete editor --reassign=2 --url=http://example.test/sub/
+  Delete the user “editor” from “example.test/sub”?
+  The user will be permanently deleted — this cannot be undone.
+  Their posts will go to user 2.
+db reset --yes --url=http://example.test/
+  Erase the database of “Review installation”?
+  All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.
+  Every site on the network shares this database, so every site will be erased.
+All six requests declined. No WP-CLI operation dispatched.

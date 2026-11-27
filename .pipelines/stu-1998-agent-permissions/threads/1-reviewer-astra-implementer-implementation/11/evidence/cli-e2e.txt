@@ -1,0 +1,8 @@
+ FAIL  |cli| commands/site/tests/create-blueprint.e2e.test.ts > CLI e2e: studio site create --blueprint > creates a site from a Blueprint that installs a theme
+Caused by: HTTP request failed: cURL error 35: Recv failure: Connection reset by peer. Method=GET, URL=https://downloads.wordpress.org/theme/twentytwentytwo.latest-stable.zip
+ FAIL  |cli| commands/site/tests/create-blueprint.e2e.test.ts > CLI e2e: studio site create --blueprint > creates a site from a Blueprint that installs and activates a theme
+Caused by: HTTP request failed: cURL error 35: Recv failure: Connection reset by peer. Method=GET, URL=https://downloads.wordpress.org/theme/twentytwentyone.latest-stable.zip
+ FAIL  |cli| commands/site/tests/create-blueprint.e2e.test.ts > CLI e2e: studio site create --blueprint > creates a site from a Blueprint that installs and activates a plugin
+Caused by: HTTP request failed: cURL error 35: Recv failure: Connection reset by peer. Method=GET, URL=https://downloads.wordpress.org/plugin/hello-dolly.latest-stable.zip
+ Test Files  1 failed | 10 passed (11)
+      Tests  3 failed | 60 passed (63)
