@@ -92,7 +92,9 @@ A tool that can delete or overwrite the user's work asks for approval from its h
 ```ts
 const notRun = await context.askApproval( {
 	title: sprintf( __( 'Delete site “%s”?' ), site.name ),
-	consequences: [ __( 'This will remove the site from Studio. Its files will stay on your computer.' ) ],
+	consequences: [
+		__( 'This will remove the site from Studio. Its files will stay on your computer.' ),
+	],
 	canAlwaysAllow: false,
 	approvedLabel: __( 'Site deletion approved' ),
 	deniedLabel: __( 'Site deletion denied' ),
