@@ -154,8 +154,9 @@ export const cliAgentHost: StudioAgentHost = {
 			runStartSiteCommand( site.path, true, true, new Logger( { onProgress } ) ),
 		stop: ( site, onProgress ) =>
 			runStopSiteCommand( StopMode.STOP_SINGLE_SITE, site.path, new Logger( { onProgress } ) ),
+		// By ID: once the user approves deleting a site, its folder may hold another.
 		delete: ( site, deleteFiles, onProgress ) =>
-			runDeleteSiteCommand( site.path, deleteFiles, new Logger( { onProgress } ) ),
+			runDeleteSiteCommand( site.id, deleteFiles, new Logger( { onProgress } ) ),
 		isRunning: ( site ) => withDaemon( async () => Boolean( await isServerRunning( site.id ) ) ),
 		import: ( site, file, onProgress ) =>
 			runImportCommand( site.path, file, false, false, new Logger( { onProgress } ) ),

@@ -9,6 +9,7 @@ import {
 } from 'cli/commands/preview/delete';
 import { runCommand as runUpdatePreviewCommand } from 'cli/commands/preview/update';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
+import { runCommand as runDeleteSiteCommand } from 'cli/commands/site/delete';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
@@ -28,6 +29,9 @@ vi.mock( import( 'cli/commands/preview/delete' ), async ( importActual ) => ( {
 } ) );
 vi.mock( 'cli/commands/preview/update', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/commands/site/create', () => ( { runCommand: vi.fn() } ) );
+vi.mock( 'cli/commands/site/delete', () => ( {
+	runCommand: vi.fn( async () => ( { warnings: [] } ) ),
+} ) );
 vi.mock( 'cli/lib/cli-config/sites', async () => ( {
 	...( await vi.importActual( 'cli/lib/cli-config/sites' ) ),
 	getSiteByFolder: vi.fn(),
@@ -98,6 +102,12 @@ describe( 'cliAgentHost', () => {
 			} ),
 			expect.any( Logger )
 		);
+	} );
+
+	it( 'deletes a site by its ID, so another site later created in its folder is never deleted in its place', async () => {
+		await cliAgentHost.sites.delete( hostSite, false, () => {} );
+
+		expect( runDeleteSiteCommand ).toHaveBeenCalledWith( 'site-123', false, expect.any( Logger ) );
 	} );
 
 	it( 'runs the preview commands with the hostname and the site folder', async () => {

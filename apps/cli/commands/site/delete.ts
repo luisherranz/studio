@@ -196,13 +196,14 @@ function finishWithFailures(
 	return result;
 }
 
+// `site` is the site's ID or its folder.
 export async function runCommand(
-	siteFolder: string,
+	site: string,
 	deleteFiles: boolean = true,
 	logger: Logger< LoggerAction > = defaultLogger
 ): Promise< { warnings: string[] } > {
 	const result = await runDeleteCommand( {
-		identities: [ siteFolder ],
+		identities: [ site ],
 		deleteFiles,
 		logger,
 		throwOnFailure: true,
