@@ -8,7 +8,7 @@ import { findAiModel } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
-import { createFakeHost } from '../../tests/fake-host';
+import { createFakeHost, fakeSite } from '../../tests/fake-host';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentTurnConfig, StudioAgentTurnHandle } from '@studio/agent/node/runtime';
 import type { ApprovalDecision, ApprovalRequest } from '@studio/agent/protocol/approvals';
@@ -675,6 +675,40 @@ describe( 'pi runtime', () => {
 			expect( host.sync.push ).toHaveBeenCalledTimes( 1 );
 			expect( text( allowed.results[ 1 ] ) ).toMatch( /^Not run: / );
 			expect( text( asking.results[ 0 ] ) ).toMatch( /^Not run: / );
+		} );
+
+		it( 'denies a call that reaches its request after the turn stopped', async () => {
+			let resolveSite: () => void = () => {};
+			vi.mocked( host.sites.resolve ).mockImplementationOnce(
+				() => new Promise( ( resolve ) => ( resolveSite = () => resolve( fakeSite ) ) )
+			);
+			const requested: string[] = [];
+			const session = newSession();
+			let results: Array< { content: Array< { text: string } > } > = [];
+			mocks.onPrompt = async ( fake ) => {
+				const tool = ( ( fake.options.customTools ?? [] ) as unknown as RuntimeTool[] ).find(
+					( candidate ) => candidate.name === 'site_delete'
+				)!;
+				const call = tool.execute( 'call-0', { nameOrPath: 'My Site' } );
+				await turn.interrupt();
+				resolveSite();
+				results = [ await call ];
+			};
+			const turn: StudioAgentTurnHandle = agent.runTurn( {
+				prompt: 'go',
+				ai: await connect( 'fast' ),
+				session,
+				onEvent: () => {},
+				approvals: {
+					requested: ( request ) => requested.push( request.toolCallId ),
+					settled: () => {},
+				},
+			} );
+			await turn.result;
+
+			expect( requested ).toEqual( [] );
+			expect( host.sites.delete ).not.toHaveBeenCalled();
+			expect( text( results[ 0 ] ) ).toMatch( /^Not run: the user declined/ );
 		} );
 
 		it( 'denies every pending request when the turn stops', async () => {

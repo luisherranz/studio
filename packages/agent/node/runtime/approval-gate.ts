@@ -38,7 +38,8 @@ function appendEntry< T extends StudioCustomEntryType >(
  * Answers the approval requests of one turn's tools. A request that offers
  * "Always allow" for a tool the user always allows runs at once, and one with no
  * one to ask is blocked; neither is recorded. Any other is recorded in the
- * session, announced, and waits for `decide`, or for `denyAll` when the turn stops.
+ * session, announced, and waits for `decide`, or for `denyAll` when the turn stops, after
+ * which every call is denied.
  */
 export function createApprovalGate( session: SessionManager, approvals?: TurnApprovals ) {
 	const pending = new Map<
@@ -59,15 +60,21 @@ export function createApprovalGate( session: SessionManager, approvals?: TurnApp
 
 	// The tools the user just chose "Always allow" for, until the choice is stored.
 	const storing = new Map< string, Promise< void > >();
+	// Once the turn stops, a call that reaches its ask later, as one still resolving its target
+	// does, is denied too.
+	let stopped = false;
 
 	const ask: ApprovalGate = async ( request ) => {
-		if ( request.canAlwaysAllow ) {
-			const allowed = ( await readAlwaysAllowedTools() ).includes( request.toolName );
-			const choosing = storing.get( request.toolName );
-			if ( allowed || choosing ) {
-				await choosing;
-				return undefined;
-			}
+		const allowed =
+			request.canAlwaysAllow &&
+			( ( await readAlwaysAllowedTools() ).includes( request.toolName ) ||
+				storing.has( request.toolName ) );
+		if ( stopped ) {
+			return notRun( DECLINED );
+		}
+		if ( allowed ) {
+			await storing.get( request.toolName );
+			return undefined;
 		}
 		if ( ! approvals ) {
 			return notRun( BLOCKED );
@@ -111,6 +118,7 @@ export function createApprovalGate( session: SessionManager, approvals?: TurnApp
 	};
 
 	const denyAll = () => {
+		stopped = true;
 		for ( const toolCallId of [ ...pending.keys() ] ) {
 			settle( toolCallId, 'deny' );
 		}
