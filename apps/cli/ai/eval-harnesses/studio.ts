@@ -8,7 +8,9 @@ import {
 	createTokenUsage,
 	type AskUserHandler,
 	type HostSite,
+	type TurnApprovals,
 } from '@studio/agent/node';
+import { getApprovalAnswers } from '@studio/agent/protocol/approvals';
 import { findLastAssistant } from '@studio/agent/protocol/session-events';
 import {
 	DEFAULT_PROVIDER_ID,
@@ -192,6 +194,29 @@ export async function runStudioConversation(
 					} )
 				)
 		: undefined;
+	const approvals: HarnessTranscript[ 'approvals' ] = [];
+	// The scripted answers answer requests too, in the order they come: a request takes the next
+	// label when it is one of its answers, and is dismissed as "No, stop" otherwise. Without
+	// scripted answers no one can approve, so requests are blocked.
+	const turnApprovals: TurnApprovals | undefined = input.answers
+		? {
+				requested: ( request ) => {
+					const label = pendingAnswers.shift()?.label;
+					const answer =
+						getApprovalAnswers( request ).find( ( candidate ) => candidate.label === label ) ??
+						getApprovalAnswers( request ).find( ( candidate ) => candidate.decision === 'deny' )!;
+					approvals.push( {
+						toolName: request.toolName,
+						title: request.title,
+						consequences: request.consequences,
+						answer: answer.label,
+						afterQuestions: questions.length,
+					} );
+					query.decide( request.toolCallId, answer.decision );
+				},
+				settled: () => {},
+		  }
+		: undefined;
 	const toolNameById = new Map< string, string >();
 	const toolEventById = new Map< string, ToolEvent >();
 	let firstToolError: FirstToolError | null = null;
@@ -323,6 +348,7 @@ export async function runStudioConversation(
 			activeSite: ctx.activeSite,
 			onEvent: handleEvent,
 			onAskUser,
+			approvals: turnApprovals,
 		} );
 	let query = runTurn( input.prompt );
 	phaseTimingsMs.start_ai_agent_ms = Date.now() - phaseStartedAt;
@@ -367,5 +393,6 @@ export async function runStudioConversation(
 		firstToolError,
 		textSegments,
 		questions,
+		approvals,
 	};
 }

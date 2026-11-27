@@ -28,6 +28,7 @@ export function emptyClaudeTranscript( model?: string ): HarnessTranscript {
 		firstToolError: null,
 		textSegments: [],
 		questions: [],
+		approvals: [],
 	};
 }
 

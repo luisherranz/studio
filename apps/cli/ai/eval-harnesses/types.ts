@@ -69,6 +69,15 @@ export interface HarnessTranscript {
 	} | null;
 	textSegments: string[];
 	questions: Array< { question: string; options: string[]; answer: string } >;
+	// The approval requests the agent's actions raised, in order, with the answer each got.
+	// `afterQuestions` counts the questions the agent asked before it.
+	approvals: Array< {
+		toolName: string;
+		title: string;
+		consequences: string[];
+		answer: string;
+		afterQuestions: number;
+	} >;
 	phaseTimingsMs: Record< string, number >;
 	unsupported?: string[];
 }

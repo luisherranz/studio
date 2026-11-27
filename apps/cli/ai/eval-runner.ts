@@ -112,7 +112,8 @@ interface EvalRunnerInput extends HarnessInput {
 	// Scripted replies for the questions the agent asks the user, in order:
 	// each question takes the next label. With answers set, the turn runs with
 	// Studio chat's ask-the-user handler, so AskUserQuestion and tools that
-	// confirm with the user work; once they run out, the user cancels.
+	// confirm with the user work; once they run out, the user cancels. They
+	// answer approval requests too; without them, requests are blocked.
 	answers?: Array< { label: string } >;
 	timeoutMs?: number;
 	model?: string;
