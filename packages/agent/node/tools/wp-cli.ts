@@ -295,6 +295,15 @@ const KEEP_TRASHED_POSTS =
 	'--exec=WP_CLI::add_wp_hook( "pre_delete_post", function () { return false; } );';
 
 /**
+ * The site a command's request names: the Studio site, or the address of the site of a multisite
+ * network that the command's `--url` picks, which tells it from the network's other sites.
+ */
+function requestSiteName( site: HostSite, args: string[] ): string {
+	const url = args.find( ( arg ) => isFlag( arg, 'url' ) )?.slice( '--url='.length );
+	return url ? url.replace( /^https?:\/\//, '' ).replace( /\/+$/, '' ) : site.name;
+}
+
+/**
  * The approval request of a `post delete` without `--force` (`args`, its IDs, and `options`), or
  * none when it moves every post it targets to the trash. WordPress reads each ID as a decimal number
  * (`010` is post 10), and a post the command names twice is deleted for good the second time.
@@ -309,20 +318,21 @@ async function postDeletionRequest(
 		? args.map( ( id ) => String( Number( id ) ) )
 		: [];
 	const targets = [ ...new Set( ids ) ];
+	const siteName = requestSiteName( site, options );
 	const found = targets.length ? await findPermanentDeletes( host, site, targets, options ) : null;
 	if ( ! found ) {
-		return describePostDeletion( targets.length ? targets : args, site, null );
+		return describePostDeletion( targets.length ? targets : args, siteName, null );
 	}
 	const permanent = targets.filter(
 		( id ) => found.includes( id ) || ids.indexOf( id ) !== ids.lastIndexOf( id )
 	);
-	return permanent.length ? describePostDeletion( targets, site, permanent ) : undefined;
+	return permanent.length ? describePostDeletion( targets, siteName, permanent ) : undefined;
 }
 
 // The approval request of a `post delete` without `--force` that doesn't only move posts to the trash.
 function describePostDeletion(
 	ids: string[],
-	site: HostSite,
+	siteName: string,
 	permanent: string[] | null
 ): ApprovalAsk {
 	const consequences = ! permanent
@@ -358,7 +368,7 @@ function describePostDeletion(
 			/* translators: 1: comma-separated post IDs, 2: site name */
 			_n( 'Delete post ID %1$s on “%2$s”?', 'Delete post IDs %1$s on “%2$s”?', ids.length ),
 			ids.join( ', ' ),
-			site.name
+			siteName
 		),
 		consequences,
 		canAlwaysAllow: true,
@@ -369,7 +379,7 @@ function describePostDeletion(
 
 // The approval request of a command that isn't routine, in words rather than command syntax:
 // what it deletes or changes when Studio recognizes it, otherwise that Studio can't tell.
-function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
+function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 	const words = args.filter( ( arg ) => ! arg.startsWith( '-' ) );
 	const command = words.slice( 0, 2 ).join( ' ' );
 	const names = words.slice( 2 );
@@ -385,7 +395,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 	if ( [ 'eval', 'eval-file', 'shell' ].includes( words[ 0 ] ) || runsSuppliedPhp( args ) ) {
 		return ask(
 			/* translators: %s: site name */
-			sprintf( __( 'Run PHP code on “%s”?' ), site.name ),
+			sprintf( __( 'Run PHP code on “%s”?' ), siteName ),
 			__( 'Studio can’t tell what this code will change on the site.' )
 		);
 	}
@@ -393,12 +403,12 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 		return has( 'dry-run' )
 			? ask(
 					/* translators: %s: site name */
-					sprintf( __( 'Count what a search and replace would change on “%s”?' ), site.name ),
+					sprintf( __( 'Count what a search and replace would change on “%s”?' ), siteName ),
 					__( 'This will only report the matches; the database won’t change.' )
 			  )
 			: ask(
 					/* translators: %s: site name */
-					sprintf( __( 'Search and replace text in the database of “%s”?' ), site.name ),
+					sprintf( __( 'Search and replace text in the database of “%s”?' ), siteName ),
 					__( 'Every match in the site’s database will be rewritten — this cannot be undone.' )
 			  );
 	}
@@ -411,7 +421,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 						/* translators: 1: comma-separated post IDs, 2: site name */
 						_n( 'Delete post ID %1$s on “%2$s”?', 'Delete post IDs %1$s on “%2$s”?', names.length ),
 						names.join( ', ' ),
-						site.name
+						siteName
 					),
 					_n(
 						'The post will be permanently deleted, skipping the trash — this cannot be undone.',
@@ -424,7 +434,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 		case 'db reset':
 			return ask(
 				/* translators: %s: site name */
-				sprintf( __( 'Erase the database of “%s”?' ), site.name ),
+				sprintf( __( 'Erase the database of “%s”?' ), siteName ),
 				__(
 					'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.'
 				)
@@ -432,7 +442,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 		case 'site empty':
 			return ask(
 				/* translators: %s: site name */
-				sprintf( __( 'Delete all the content of “%s”?' ), site.name ),
+				sprintf( __( 'Delete all the content of “%s”?' ), siteName ),
 				has( 'uploads' )
 					? __(
 							'All of its posts, pages, comments, terms, and uploaded files will be permanently deleted — this cannot be undone.'
@@ -451,7 +461,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 					: __( 'The plugin files will be removed from the site.' );
 			if ( has( 'all' ) ) {
 				/* translators: %s: site name */
-				return ask( sprintf( __( 'Delete every plugin on “%s”?' ), site.name ), consequence );
+				return ask( sprintf( __( 'Delete every plugin on “%s”?' ), siteName ), consequence );
 			}
 			if ( identified ) {
 				return ask(
@@ -463,7 +473,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 							names.length
 						),
 						quoted( names ),
-						site.name
+						siteName
 					),
 					consequence
 				);
@@ -474,7 +484,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 			if ( has( 'all' ) ) {
 				return ask(
 					/* translators: %s: site name */
-					sprintf( __( 'Delete every inactive theme on “%s”?' ), site.name ),
+					sprintf( __( 'Delete every inactive theme on “%s”?' ), siteName ),
 					__( 'The theme files will be removed from the site.' )
 				);
 			}
@@ -488,7 +498,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 							names.length
 						),
 						quoted( names ),
-						site.name
+						siteName
 					),
 					__( 'The theme files will be removed from the site.' )
 				);
@@ -506,7 +516,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 							names.length
 						),
 						quoted( names ),
-						site.name
+						siteName
 					),
 					_n(
 						'The user will be permanently deleted — this cannot be undone.',
@@ -533,7 +543,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 							terms.length
 						),
 						quoted( terms ),
-						site.name
+						siteName
 					),
 					_n(
 						'The term will be permanently deleted and removed from its posts — this cannot be undone.',
@@ -554,7 +564,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 							names.length
 						),
 						names.join( ', ' ),
-						site.name
+						siteName
 					),
 					has( 'force' )
 						? _n(
@@ -581,7 +591,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 							names.length
 						),
 						quoted( names ),
-						site.name
+						siteName
 					),
 					_n(
 						'The menu will be permanently deleted with its items — this cannot be undone.',
@@ -602,7 +612,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 							names.length
 						),
 						quoted( names ),
-						site.name
+						siteName
 					),
 					_n(
 						'The setting will be permanently deleted — this cannot be undone.',
@@ -615,7 +625,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 	}
 	return ask(
 		/* translators: %s: site name */
-		sprintf( __( 'Run a WP-CLI command on “%s”?' ), site.name ),
+		sprintf( __( 'Run a WP-CLI command on “%s”?' ), siteName ),
 		__( 'Studio can’t tell what this command will change on the site.' )
 	);
 }
@@ -659,7 +669,7 @@ export const runWpCliTool = defineTool(
 					wpCliArgs.filter( ( arg ) => arg.startsWith( '-' ) )
 				);
 			} else if ( ! isRoutineCommand( wpCliArgs ) ) {
-				request = describeCommand( wpCliArgs, site );
+				request = describeCommand( wpCliArgs, requestSiteName( site, wpCliArgs ) );
 			}
 			const notRun = request && ( await context.askApproval( request ) );
 			if ( notRun ) {

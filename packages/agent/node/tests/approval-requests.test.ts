@@ -398,7 +398,7 @@ describe( 'wp_cli', () => {
 			] );
 		} );
 
-		it( 'judges the posts of the multisite site the command addresses', async () => {
+		it( 'judges and names the multisite site the command addresses', async () => {
 			const sites: Record< string, Posts > = {
 				main: { 1: 'publish' },
 				'http://localhost:8881/sub/': { 1: 'trash' },
@@ -416,7 +416,7 @@ describe( 'wp_cli', () => {
 			} );
 			expect( questions() ).toEqual( [
 				[
-					'Delete post ID 1 on “My Site”?',
+					'Delete post ID 1 on “localhost:8881/sub”?',
 					'The post will be permanently deleted, not moved to the trash — this cannot be undone.',
 				],
 			] );
@@ -452,6 +452,7 @@ describe( 'wp_cli', () => {
 			'menu delete Main',
 			'option delete blogname',
 			'cron event run --due-now',
+			'plugin delete akismet --url=http://localhost:8881/sub/',
 		] ) {
 			await run( 'wp_cli', { nameOrPath: 'My Site', command } );
 		}
@@ -510,6 +511,11 @@ describe( 'wp_cli', () => {
 			[
 				'Run a WP-CLI command on “My Site”?',
 				'Studio can’t tell what this command will change on the site.',
+			],
+			// A multisite network's site that `--url` picks is named by its address.
+			[
+				'Delete the plugin “akismet” from “localhost:8881/sub”?',
+				'The plugin files will be removed from the site.',
 			],
 		] );
 		expect( asked[ 0 ] ).toMatchObject( {
