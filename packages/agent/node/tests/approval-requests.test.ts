@@ -450,6 +450,7 @@ describe( 'wp_cli', () => {
 			'theme delete --all',
 			'theme delete --all --force',
 			'user delete bob --reassign=1',
+			'user delete bob --network',
 			'term delete category 3',
 			'comment delete 4',
 			'menu delete Main',
@@ -507,8 +508,13 @@ describe( 'wp_cli', () => {
 			],
 			[
 				'Delete the user “bob” from “My Site”?',
-				'The user will be permanently deleted — this cannot be undone.',
+				'Their account will be permanently deleted, or, on a multisite network, removed from this site only.',
 				'Their posts will go to user 1.',
+			],
+			[
+				'Delete the user “bob” from “My Site”?',
+				'The user will be permanently deleted — this cannot be undone.',
+				'Their posts will be deleted too.',
 			],
 			[
 				'Delete the term “3” on “My Site”?',
@@ -530,16 +536,16 @@ describe( 'wp_cli', () => {
 				'Run a WP-CLI command on “My Site”?',
 				'Studio can’t tell what this command will change on the site.',
 			],
-			// On a multisite network, what every site shares is named by the Studio site…
+			// With `--url`, what the installation's sites share is named by the Studio site…
 			[
 				'Delete the plugin “akismet” from “My Site”?',
 				'The plugin files will be removed from the site.',
-				'Every site on the network shares these files and will lose them.',
+				'Any other sites using this installation will lose them too.',
 			],
 			[
 				'Erase the database of “My Site”?',
 				'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.',
-				'Every site on the network shares this database, so every site will be erased.',
+				'Any other sites using this installation will be erased too.',
 			],
 			[
 				'Uninstall the plugin “akismet” on “My Site”?',

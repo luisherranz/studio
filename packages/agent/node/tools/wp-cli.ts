@@ -381,14 +381,14 @@ function describePostDeletion(
 // The approval request of a command that isn't routine, in words rather than command syntax:
 // what it deletes or changes when Studio recognizes it, otherwise that Studio can't tell.
 function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
-	// On a multisite network, a request names the site `--url` picks by its address for what that site
-	// owns (posts, terms, options…), and the Studio site for what every site shares: plugin and theme
-	// files, the database, and a user deleted from the network. Files and the database say so too.
+	// When `--url` picks a site, as it does on a multisite network, a request names that site by its
+	// address for what the site owns (posts, terms, options…), and the Studio site for what any other
+	// site of the installation shares: plugin and theme files, the database, and network users.
 	const address = networkSiteAddress( args );
 	const siteName = site.name;
 	const ownSiteName = address ?? site.name;
 	const sharedFiles = address
-		? [ __( 'Every site on the network shares these files and will lose them.' ) ]
+		? [ __( 'Any other sites using this installation will lose them too.' ) ]
 		: [];
 	const words = args.filter( ( arg ) => ! arg.startsWith( '-' ) );
 	const command = words.slice( 0, 2 ).join( ' ' );
@@ -449,9 +449,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 					'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.'
 				),
 				...( address
-					? [
-							__( 'Every site on the network shares this database, so every site will be erased.' ),
-					  ]
+					? [ __( 'Any other sites using this installation will be erased too.' ) ]
 					: [] )
 			);
 		case 'site empty':
@@ -578,11 +576,18 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 						quoted( names ),
 						has( 'network' ) ? siteName : ownSiteName
 					),
-					_n(
-						'The user will be permanently deleted — this cannot be undone.',
-						'The users will be permanently deleted — this cannot be undone.',
-						names.length
-					),
+					// Without `--network`, WordPress removes a network's user from the site only.
+					has( 'network' )
+						? _n(
+								'The user will be permanently deleted — this cannot be undone.',
+								'The users will be permanently deleted — this cannot be undone.',
+								names.length
+						  )
+						: _n(
+								'Their account will be permanently deleted, or, on a multisite network, removed from this site only.',
+								'Their accounts will be permanently deleted, or, on a multisite network, removed from this site only.',
+								names.length
+						  ),
 					reassign
 						? /* translators: %s: a user ID */
 						  sprintf( __( 'Their posts will go to user %s.' ), reassign )
