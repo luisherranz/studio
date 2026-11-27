@@ -4,7 +4,7 @@ import path from 'path';
 import { setGlobalSkillEnabled } from '@studio/common/lib/global-skills';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSkills } from '@studio/agent/node/skills';
-import { resolveExternalTools } from '@studio/agent/node/tools';
+import { resolveConversationTools, resolveExternalTools } from '@studio/agent/node/tools';
 import { createFakeHost, fakeSite } from './fake-host';
 
 describe( 'resolveExternalTools', () => {
@@ -12,6 +12,39 @@ describe( 'resolveExternalTools', () => {
 		const names = resolveExternalTools( createFakeHost() ).map( ( tool ) => tool.name );
 		expect( names[ 0 ] ).toBe( 'studio_instructions' );
 		expect( names ).toContain( 'present_design_options' );
+	} );
+
+	it( 'tells an outside agent to confirm destructive calls itself, where a conversation tells it the user approves them', () => {
+		const descriptions = ( tools: Array< { name: string; description: string } > ) =>
+			new Map( tools.map( ( tool ) => [ tool.name, tool.description ] ) );
+		const outside = descriptions( resolveExternalTools( createFakeHost() ) );
+		const conversation = descriptions(
+			resolveConversationTools( createFakeHost(), {
+				tracks: {} as never,
+				approvalGate: async () => undefined,
+			} )
+		);
+		const gated = [
+			'site_delete',
+			'preview_delete',
+			'site_push',
+			'site_pull',
+			'site_import',
+			'wp_cli',
+			'wpcom_request',
+		];
+
+		for ( const name of gated ) {
+			expect( conversation.get( name ), name ).toMatch( /approv/ );
+			expect( outside.get( name ), name ).not.toMatch( /approv/ );
+		}
+		expect( outside.get( 'site_push' ) ).toContain(
+			'Never call it without explicit user confirmation'
+		);
+		expect( outside.get( 'site_pull' ) ).toContain(
+			'Never call it without explicit user confirmation'
+		);
+		expect( outside.get( 'wpcom_request' ) ).toContain( 'Always confirm destructive operations' );
 	} );
 
 	it( 'adds the declared settings of the core blocks a result shows, from the site the call names, once', async () => {

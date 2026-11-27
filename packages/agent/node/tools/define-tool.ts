@@ -116,6 +116,10 @@ export interface ToolOptions extends ToolPromptOptions {
 	// The tool renders the site, so it runs only once the pending work of
 	// earlier tools, such as images still being generated, has settled.
 	settlesPendingWork?: boolean;
+	// How the description of a tool that asks for approval ends: `asked` where
+	// a turn's gate asks the user when the call runs, `unasked` where nothing
+	// asks, as for `studio mcp`'s callers.
+	approvalNote?: { asked: string; unasked?: string };
 }
 
 // A tool as defined: everything but the host it runs against.
@@ -175,20 +179,25 @@ export function defineTool< TProps extends TProperties >(
 		label: name,
 		...( options.promptSnippet ? { promptSnippet: options.promptSnippet } : {} ),
 		...( options.settlesPendingWork ? { settlesPendingWork: true } : {} ),
+		...( options.approvalNote ? { approvalNote: options.approvalNote } : {} ),
 		annotations: options.annotations,
 		handler,
 	};
 }
 
 // `gate` answers the approval requests of the calls pi runs; without one, and
-// for `rawHandler`, which `studio mcp` dispatches, every call runs.
+// for `rawHandler`, which `studio mcp` dispatches, every call runs. The
+// description ends with the tool's approval note for either case.
 export function bindTool< TProps extends TProperties >(
-	{ handler, ...tool }: StudioToolDefinition< TProps >,
+	{ handler, approvalNote, ...tool }: StudioToolDefinition< TProps >,
 	host: StudioAgentHost,
 	gate?: ApprovalGate
 ): StudioAgentTool< TProps > {
 	return {
 		...tool,
+		description: [ tool.description, gate ? approvalNote?.asked : approvalNote?.unasked ]
+			.filter( Boolean )
+			.join( ' ' ),
 		rawHandler: ( args, context ) =>
 			handler( args, {
 				host,

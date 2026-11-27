@@ -390,8 +390,7 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 			'Defaults to the WordPress REST API (wp/v2). Use this to manage posts, pages, templates, template parts, ' +
 			'media, plugins, themes, settings, and any other site resource. ' +
 			'The path is relative to /sites/{siteId}/ — for example, pass "/posts" to call /wp/v2/sites/{siteId}/posts. ' +
-			'For non-site endpoints, start the path with "!" (e.g., "!/me") to use an absolute path. ' +
-			'Deletes, plugin installs, activations, deactivations, and removals, and theme switches ask the user for approval when they run, so never ask them to confirm first.',
+			'For non-site endpoints, start the path with "!" (e.g., "!/me") to use an absolute path.',
 		{
 			siteId: Type.Number( { description: 'The WordPress.com site ID.' } ),
 			method: Type.Enum( [ 'GET', 'POST', 'PUT', 'DELETE' ], {
@@ -488,6 +487,12 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 			promptSnippet:
 				'Manage a WordPress.com site through WordPress REST API and WordPress.com REST API endpoints, passing its ID as siteId.',
 			annotations: REMOTE_OVERWRITE,
+			approvalNote: {
+				asked:
+					'Deletes, plugin installs, activations, deactivations, and removals, and theme switches ask the user for approval when they run, so never ask them to confirm first.',
+				unasked:
+					'Always confirm destructive operations with the user, including deleting posts or deactivating plugins, before sending them.',
+			},
 		}
 	);
 }

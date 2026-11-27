@@ -7,8 +7,7 @@ import { textResult } from './utils';
 export const importSiteTool = defineTool(
 	'site_import',
 	'Imports a backup file into a local WordPress site. Supports .zip, .tar.gz, .sql, .wpress, and WordPress export (WXR) .xml formats. ' +
-		'The site server will be stopped during import and restarted afterward if it was running. ' +
-		'The user approves the import when it runs, so never ask them to confirm it first.',
+		'The site server will be stopped during import and restarted afterward if it was running.',
 	{
 		nameOrPath: Type.String( { description: 'The local site name or file system path' } ),
 		importFile: Type.String( { description: 'Absolute path to the backup file to import' } ),
@@ -48,5 +47,8 @@ export const importSiteTool = defineTool(
 		promptSnippet:
 			'Import a backup file (.zip, .tar.gz, .sql, .wpress, .xml WordPress export) into a local site.',
 		annotations: LOCAL_OVERWRITE,
+		approvalNote: {
+			asked: 'The user approves the import when it runs, so never ask them to confirm it first.',
+		},
 	}
 );

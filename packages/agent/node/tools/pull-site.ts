@@ -12,7 +12,7 @@ export const pullSiteTool = defineTool(
 		'Copies the remote site into the local one, which can take several minutes ' +
 		'depending on site size. ' +
 		'Make sure a local site exists first (create one with site_create if needed); a running local site is stopped during the pull and restarted afterward. ' +
-		'It overwrites the local site. The user approves the pull when it runs, so never ask them to confirm it first.',
+		'It overwrites the local site.',
 	{
 		nameOrPath: Type.String( { description: 'The local site name or file system path' } ),
 		remoteSite: Type.String( {
@@ -78,5 +78,9 @@ export const pullSiteTool = defineTool(
 		promptSnippet:
 			'Pull a WordPress.com site to a local site. Requires authentication. Specify the remote site URL or ID and sync options.',
 		annotations: REMOTE_OVERWRITE,
+		approvalNote: {
+			asked: 'The user approves the pull when it runs, so never ask them to confirm it first.',
+			unasked: 'Never call it without explicit user confirmation.',
+		},
 	}
 );

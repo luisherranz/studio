@@ -5,8 +5,7 @@ import { textResult } from './utils';
 
 export const deleteSiteTool = defineTool(
 	'site_delete',
-	'Deletes a WordPress site by name or path, removing it from Studio. Its files stay on disk unless deleteFiles is true. ' +
-		'The user approves each deletion when it runs, so never ask them to confirm it first.',
+	'Deletes a WordPress site by name or path, removing it from Studio. Its files stay on disk unless deleteFiles is true.',
 	{
 		nameOrPath: Type.String( { description: 'The site name or file system path to the site' } ),
 		deleteFiles: Type.Optional(
@@ -61,5 +60,8 @@ export const deleteSiteTool = defineTool(
 	{
 		promptSnippet: 'Delete a site from Studio, keeping its files unless asked to trash them',
 		annotations: LOCAL_OVERWRITE,
+		approvalNote: {
+			asked: 'The user approves each deletion when it runs, so never ask them to confirm it first.',
+		},
 	}
 );

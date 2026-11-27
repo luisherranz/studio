@@ -6,8 +6,7 @@ import { runPreviewCommand } from './preview-helpers';
 
 export const deletePreviewTool = defineTool(
 	'preview_delete',
-	'Deletes a WordPress.com preview site by hostname or URL. Requires WordPress.com authentication. ' +
-		'The user approves the deletion when it runs, so never ask them to confirm it first.',
+	'Deletes a WordPress.com preview site by hostname or URL. Requires WordPress.com authentication.',
 	{
 		host: Type.String( {
 			description: 'The preview hostname or URL to delete, for example "site.wordpress.com"',
@@ -33,5 +32,11 @@ export const deletePreviewTool = defineTool(
 			return `Preview site "${ normalizedHost }" deleted.`;
 		}, 'Failed to delete preview site' );
 	},
-	{ promptSnippet: 'Delete a preview site by hostname', annotations: REMOTE_OVERWRITE }
+	{
+		promptSnippet: 'Delete a preview site by hostname',
+		annotations: REMOTE_OVERWRITE,
+		approvalNote: {
+			asked: 'The user approves the deletion when it runs, so never ask them to confirm it first.',
+		},
+	}
 );
