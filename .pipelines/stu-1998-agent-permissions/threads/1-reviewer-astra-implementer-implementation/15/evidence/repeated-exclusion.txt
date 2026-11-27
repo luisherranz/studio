@@ -1,0 +1,4 @@
+Bundled WP-CLI parser only (no site, no command execution). Repeated exclude values, in order: alpha, beta.
+Effective exclude option: "beta"
+Studio approval for the same ordered options: Delete every plugin on “Review installation” except “alpha”?
+Declined; nothing dispatched.

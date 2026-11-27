@@ -446,3 +446,25 @@ With `--all` and `--exclude`, the title names the plugins left out, from the cal
 - oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
 - 449 unit tests of the agent package and the terminal UI pass.
 - No CLI or Desktop e2e file runs the `wp_cli` tool's requests; the terminal run above covers the uninstall.
+
+## reviewer-astra — e4eae8c5b1bd28001a1427b84edece844b725c08
+
+**Request changes: the bulk-delete prompt can promise to preserve the wrong plugin.** The subsite finding is resolved. I verified that named and bulk file-preserving uninstalls name the selected site; without a selector they use the Studio name. Shared-file deletion still names the installation. A single comma-separated exclusion list is displayed correctly (`request-checks.txt`).
+
+`packages/agent/node/tools/wp-cli.ts:488` uses `args.find()`, so when a caller supplies `--exclude` twice the prompt takes the **first** value. Bundled WP-CLI takes the **last**. For values `alpha`, then `beta`, I observed the question “Delete every plugin on ‘Review installation’ except ‘alpha’?” while the parser returned `beta` as the sole exclusion (`repeated-exclusion.txt`). A user could approve specifically to keep `alpha`, and lose it. This was a parser-only comparison with a declined tool call; nothing was deleted.
+
+Please derive the displayed exclusions from the effective option, reject repeated exclusions before dispatch, or avoid promising a specific exception when the options are ambiguous. One regression test should establish that the card never promises to preserve `alpha` in this case. This does not require a plugin inventory or a general WP-CLI parser.
+
+**Verification**
+
+- **lint-review, typecheck, knip, tests:** oxlint and Prettier on 84 changed JS/TS files, ESLint on the changed stylesheet, typecheck, knip and 2,111 relevant tests in 190 files passed (`verification.txt`).
+- **cli-e2e-whole:** 61/63 passed; two Blueprint downloads failed with cURL 35 (connection reset). **e2e-whole:** the container ran out of space copying the bundled WordPress archive and writing Playwright artifacts. Neither suite passed. Rerun with working downloads and sufficient container disk, rather than changing these tests (`verification.txt`).
+- **light-and-dark:** inspected the pending question, consequence, three decisions and collapsed denial in the running chat playground in both schemes (`cards.png`).
+- **agent-evals:** the affected decline and build assertions remain in the suite. The isolated eval command stopped before inference on an invalid or expired Studio login. Human action: sign in, then rerun the affected push, deletion, build, installed-theme, slideshow, WooCommerce, Global Styles and routing cases (`verification.txt`).
+- **agents-md, scope, present-need, least-machinery, test-value:** the target fix reuses the existing address and translations at call time. The new named and bulk tests exercise observable questions. The remaining issue is in the newly added exclusion display, not in how WP-CLI itself executes.
+
+**Left out:** no second confirmation, full command parser, inventory of installed plugins, or inspection of uninstall hooks. None is needed to avoid a false preservation guarantee. File checkpoints and broader live-content approvals remain outside the issue.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/15/evidence`

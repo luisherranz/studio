@@ -1,0 +1,6 @@
+Uninstall the plugin “hello” on “example.test/sub”? Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone. The plugin files will stay.
+Uninstall the plugin “hello” on “example.test”? Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone. The plugin files will stay.
+Uninstall the plugin “hello” on “Review installation”? Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone. The plugin files will stay.
+Uninstall every plugin on “example.test/sub” except “alpha”, “beta”? Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone. The plugin files will stay.
+Delete every plugin on “Review installation” except “alpha”, “beta”? The plugin files will be removed from the site. Any other sites using this installation will lose them too.
+5/5, all declined. No WP-CLI command dispatched.
