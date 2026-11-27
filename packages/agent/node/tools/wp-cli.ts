@@ -286,6 +286,15 @@ async function findPermanentDeletes(
 }
 
 /**
+ * Added to a `post delete` that runs without a request, so it can only move posts to the trash: a
+ * post trashed since the lookup, by another call or another person, fails to delete and stays in
+ * the trash. WordPress reaches `pre_delete_post` only past `wp_delete_post`'s trash branch, and
+ * `--exec` runs before WordPress loads, hence WP-CLI's own hook function.
+ */
+const KEEP_TRASHED_POSTS =
+	'--exec=WP_CLI::add_wp_hook( "pre_delete_post", function () { return false; } );';
+
+/**
  * The approval request of a `post delete` without `--force` (`args`, its IDs, and `options`), or
  * none when it moves every post it targets to the trash. WordPress reads each ID as a decimal number
  * (`010` is post 10), and a post the command names twice is deleted for good the second time.
@@ -657,7 +666,10 @@ export const runWpCliTool = defineTool(
 				return notRun;
 			}
 
-			const { exitCode, stdout, stderr } = await context.host.sites.wpCli( site, wpCliArgs );
+			const { exitCode, stdout, stderr } = await context.host.sites.wpCli(
+				site,
+				postIds && ! request ? [ ...wpCliArgs, KEEP_TRASHED_POSTS ] : wpCliArgs
+			);
 
 			let output = '';
 			if ( stdout ) {

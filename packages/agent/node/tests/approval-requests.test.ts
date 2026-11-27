@@ -302,7 +302,9 @@ describe( 'wp_cli', () => {
 		const deletes = vi
 			.mocked( host.sites.wpCli )
 			.mock.calls.filter( ( [ , args ] ) => args[ 0 ] === 'post' );
-		expect( deletes.map( ( [ , args ] ) => args ) ).toEqual( [ [ 'post', 'delete', '5' ] ] );
+		expect(
+			deletes.map( ( [ , args ] ) => args.filter( ( arg ) => ! arg.startsWith( '-' ) ) )
+		).toEqual( [ [ 'post', 'delete', '5' ] ] );
 		expect( asked.map( ( { title, consequences } ) => [ title, ...consequences ] ) ).toEqual( [
 			[
 				'Delete post ID 6 on “My Site”?',
@@ -331,9 +333,10 @@ describe( 'wp_cli', () => {
 		 * Stands in for WP-CLI on a multisite network whose sites hold `posts`, keyed by `--url`
 		 * (`main` without it): the lookup reports the posts in the trash among those it names, and
 		 * `post delete` trashes a published post and deletes a trashed one for good, as
-		 * `wp_delete_post` does.
+		 * `wp_delete_post` does, unless a `pre_delete_post` hook passed with `--exec` refuses it.
+		 * `afterLookup` runs once the lookup has answered.
 		 */
-		function fakeWpCli( sites: Record< string, Posts > ) {
+		function fakeWpCli( sites: Record< string, Posts >, afterLookup = () => {} ) {
 			vi.mocked( host.sites.wpCli ).mockImplementation( async ( _site, args ) => {
 				const url = args.find( ( arg ) => arg.startsWith( '--url=' ) )?.slice( '--url='.length );
 				const posts = sites[ url ?? 'main' ];
@@ -343,15 +346,19 @@ describe( 'wp_cli', () => {
 						.split( ',' )
 						.map( Number );
 					const trashed = ids.filter( ( id ) => posts[ id ] === 'trash' );
+					afterLookup();
 					return { exitCode: 0, stdout: JSON.stringify( trashed ), stderr: '' };
 				}
+				const keepsTrashed = args.some(
+					( arg ) => arg.startsWith( '--exec=' ) && arg.includes( 'pre_delete_post' )
+				);
 				const lines: string[] = [];
 				for ( const id of args.slice( 2 ).filter( ( arg ) => ! arg.startsWith( '-' ) ) ) {
 					const post = Number( id );
 					if ( posts[ post ] === 'publish' ) {
 						posts[ post ] = 'trash';
 						lines.push( `Success: Trashed post ${ post }.` );
-					} else if ( posts[ post ] === 'trash' ) {
+					} else if ( posts[ post ] === 'trash' && ! keepsTrashed ) {
 						delete posts[ post ];
 						lines.push( `Success: Deleted post ${ post }.` );
 					} else {
@@ -413,6 +420,19 @@ describe( 'wp_cli', () => {
 					'The post will be permanently deleted, not moved to the trash — this cannot be undone.',
 				],
 			] );
+		} );
+
+		it( 'never deletes for good a post trashed between its lookup and its run', async () => {
+			const posts: Posts = { 5: 'publish' };
+			// The agent's second call for the same post, in the same message, trashes it meanwhile.
+			fakeWpCli( { main: posts }, () => ( posts[ 5 ] = 'trash' ) );
+
+			await expect(
+				run( 'wp_cli', { nameOrPath: 'My Site', command: 'post delete 5' } )
+			).rejects.toThrow( 'Failed deleting post 5' );
+
+			expect( asked ).toEqual( [] );
+			expect( posts ).toEqual( { 5: 'trash' } );
 		} );
 	} );
 
