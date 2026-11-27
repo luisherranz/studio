@@ -29,6 +29,8 @@ export function renderConversation(
 				freeFormQuestion={ null }
 				onAnswerQuestion={ vi.fn() }
 				onChooseFreeForm={ vi.fn() }
+				pendingApprovals={ [] }
+				onDecideApproval={ vi.fn() }
 				{ ...props }
 			/>
 		</AppProviders>
@@ -81,6 +83,8 @@ function InteractiveConversation( {
 				setPendingAnswers( ( answers ) => ( { ...answers, [ question ]: label } ) );
 			} }
 			onChooseFreeForm={ () => {} }
+			pendingApprovals={ [] }
+			onDecideApproval={ () => {} }
 		/>
 	);
 }

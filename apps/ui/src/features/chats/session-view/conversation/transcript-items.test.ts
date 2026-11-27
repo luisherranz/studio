@@ -7,6 +7,8 @@ import {
 } from '@/features/chats/session-view/conversation/transcript-items';
 import {
 	agentQuestionEntry,
+	approvalDecisionEntry,
+	approvalRequestEntry,
 	askUserAnswerEntry,
 	assistantTextEntry,
 	assistantToolCallEntry,
@@ -16,6 +18,62 @@ import {
 	visualAnnotationsEntry,
 } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
+
+describe( 'approval requests', () => {
+	const deleteSite = [
+		promptEntry( 'Delete my site' ),
+		assistantToolCallEntry( 'site_delete', { nameOrPath: 'My Fresh Website' } ),
+		approvalRequestEntry(),
+	];
+	const shown = (
+		entries: SessionEntry[],
+		run?: Parameters< typeof entriesToTranscriptItems >[ 1 ]
+	) =>
+		entriesToTranscriptItems( entries, run )
+			.flatMap( ( item ) => ( item.kind === 'activity' ? item.items : [ item ] ) )
+			.flatMap( ( item ) =>
+				item.kind === 'approval'
+					? [ `approval:${ item.state }` ]
+					: item.kind === 'tool-use'
+					? [ `tool:${ item.name }` ]
+					: []
+			);
+
+	it( 'shows the card in place of the call while the run waits for the request', () => {
+		expect(
+			shown( deleteSite, { running: true, startedAt: 0, pendingApprovals: [ 'tool-call-1' ] } )
+		).toEqual( [ 'approval:pending' ] );
+	} );
+
+	it( 'shows an approved call’s row after the approval, and only the row of a denied one', () => {
+		expect(
+			shown( [ ...deleteSite, approvalDecisionEntry( 'approve' ), toolResultEntry( 'Deleted.' ) ] )
+		).toEqual( [ 'approval:approved', 'tool:site_delete' ] );
+		expect(
+			shown( [
+				...deleteSite,
+				approvalDecisionEntry( 'deny' ),
+				toolResultEntry( 'Not run: the user declined.' ),
+			] )
+		).toEqual( [ 'approval:denied' ] );
+	} );
+
+	it( 'shows a request its agent left unanswered as expired', () => {
+		expect( shown( [ ...deleteSite, turnClosedEntry( 'error' ) ] ) ).toEqual( [
+			'approval:expired',
+		] );
+	} );
+
+	it( 'leaves calls that asked for nothing as they are', () => {
+		expect(
+			shown( [
+				promptEntry( 'Start it' ),
+				assistantToolCallEntry( 'site_start' ),
+				toolResultEntry( 'Started.' ),
+			] )
+		).toEqual( [ 'tool:site_start' ] );
+	} );
+} );
 
 describe( 'entriesToRenderItems', () => {
 	it( 'shows each annotation with its own images, and the rest on the first bubble', () => {

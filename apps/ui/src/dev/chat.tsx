@@ -35,6 +35,8 @@ function Sample( { sample }: { sample: ChatSample } ) {
 					setAnswers( ( current ) => ( { ...current, [ question ]: label } ) )
 				}
 				onChooseFreeForm={ () => {} }
+				pendingApprovals={ sample.pendingApprovals ?? [] }
+				onDecideApproval={ () => {} }
 			/>
 		</section>
 	);

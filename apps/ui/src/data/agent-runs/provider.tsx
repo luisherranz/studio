@@ -10,6 +10,7 @@ import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import {
 	GLOBAL_SKILLS_QUERY_KEY,
 	SITE_AGENT_FILES_QUERY_KEY,
@@ -31,6 +32,7 @@ import type {
 	StudioCustomEntry,
 } from '@/data/core';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
+import type { ApprovalDecision } from '@studio/agent/protocol/approvals';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 
 function nowIso(): string {
@@ -46,6 +48,21 @@ function replaceEntry( entries: SessionEntry[], entry: SessionEntry ): SessionEn
 	return entries.some( ( candidate ) => candidate.id === entry.id )
 		? entries.map( ( candidate ) => ( candidate.id === entry.id ? entry : candidate ) )
 		: [ ...entries, entry ];
+}
+
+function approvalDecisionEntry(
+	toolCallId: string,
+	decision: ApprovalDecision,
+	timestamp: string
+): SessionEntry {
+	return {
+		type: 'custom',
+		id: shortEntryId(),
+		parentId: null,
+		timestamp,
+		customType: 'studio.approval_decision',
+		data: { toolCallId, decision },
+	} as SessionEntry;
 }
 
 function getTimestampMs( timestamp: string ): number {
@@ -150,6 +167,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					startedAt: run.startedAt,
 					interrupting: run.phase === 'interrupting',
 					pendingQuestions: run.pendingQuestions,
+					pendingApprovals: run.pendingApprovals,
 				} );
 			}
 		};
@@ -397,6 +415,37 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 						} as SessionEntry,
 					] );
 					return;
+				// The store learns of a request before the transcript draws it, so its card shows at once.
+				case 'approval.requested':
+					dispatchSession( payload.sessionId, {
+						type: 'approval_requested',
+						request: event.request,
+					} );
+					updateCache( payload.sessionId, ( entries ) => [
+						...entries,
+						{
+							type: 'custom',
+							id: shortEntryId(),
+							parentId: null,
+							timestamp: event.timestamp,
+							customType: 'studio.approval_request',
+							data: event.request,
+						} as SessionEntry,
+					] );
+					return;
+				case 'approval.settled':
+					updateCache( payload.sessionId, ( entries ) => [
+						...entries,
+						approvalDecisionEntry( event.toolCallId, event.decision, event.timestamp ),
+					] );
+					dispatchSession( payload.sessionId, {
+						type: 'approval_settled',
+						toolCallId: event.toolCallId,
+					} );
+					if ( event.decision === 'always' ) {
+						void queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
+					}
+					return;
 				case 'question.asked':
 					if ( event.questions.length === 0 ) return;
 					updateCache( payload.sessionId, ( entries ) => [
@@ -551,8 +600,12 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			}
 			subscribedRunIdsBySessionRef.current.delete( sessionId );
 			endStreamingReply( sessionId );
+			// Stopping denies the requests the run waits on; the run's own events are ignored from here.
 			updateCache( sessionId, ( entries ) => [
 				...entries,
+				...state.pendingApprovals.map( ( request ) =>
+					approvalDecisionEntry( request.toolCallId, 'deny', nowIso() )
+				),
 				{
 					type: 'custom',
 					id: shortEntryId(),
@@ -656,6 +709,26 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		[ connector, dispatchSession, setCachedSelectedLabel, stateStore ]
 	);
 
+	// The card goes at once; the decision's row comes with `approval.settled`.
+	const decideApproval = useCallback(
+		( sessionId: string, toolCallId: string, decision: ApprovalDecision ) => {
+			const { runId, pendingApprovals } =
+				stateStore.getState()[ sessionId ] ?? initialAgentRunState;
+			const request = pendingApprovals.find( ( pending ) => pending.toolCallId === toolCallId );
+			if ( ! runId || ! request ) {
+				return;
+			}
+			dispatchSession( sessionId, { type: 'approval_settled', toolCallId } );
+			void connector.decideAgentRunApproval( runId, toolCallId, decision ).catch( ( error ) => {
+				if ( stateStore.getState()[ sessionId ]?.runId === runId ) {
+					dispatchSession( sessionId, { type: 'approval_requested', request } );
+				}
+				toast.error( error instanceof Error ? error.message : String( error ) );
+			} );
+		},
+		[ connector, dispatchSession, stateStore ]
+	);
+
 	const value = useMemo< AgentRunStore >(
 		() => ( {
 			stateStore,
@@ -664,8 +737,17 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			interrupt,
 			answerQuestion,
 			clearQuestionAnswer,
+			decideApproval,
 		} ),
-		[ answerQuestion, clearQuestionAnswer, dispatchSession, interrupt, startRun, stateStore ]
+		[
+			answerQuestion,
+			clearQuestionAnswer,
+			decideApproval,
+			dispatchSession,
+			interrupt,
+			startRun,
+			stateStore,
+		]
 	);
 
 	return (

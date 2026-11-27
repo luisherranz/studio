@@ -142,6 +142,7 @@ export function createIpcConnector(): Connector {
 			localMachine: true,
 			globalSkills: true,
 			skillEditing: true,
+			agentApprovals: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -637,6 +638,10 @@ export function createIpcConnector(): Connector {
 
 		async answerAgentQuestion( runId, answers ) {
 			await ipcApi.answerAiAgentQuestion( runId, answers );
+		},
+
+		async decideAgentRunApproval( runId, toolCallId, decision ) {
+			await ipcApi.decideAiAgentApproval( runId, toolCallId, decision );
 		},
 
 		onAgentEvent( listener ) {

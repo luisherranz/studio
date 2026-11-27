@@ -133,11 +133,13 @@ function SessionViewContent( {
 		startedAt,
 		pendingQuestions,
 		pendingAnswers,
+		pendingApprovals,
 		queuedPrompts,
 		sendMessage: sendSessionMessage,
 		interrupt,
 		answerQuestion,
 		clearQuestionAnswer,
+		decideApproval,
 		removeQueuedPrompt,
 	} = useAgentRun( sessionId );
 	const {
@@ -178,6 +180,10 @@ function SessionViewContent( {
 		[ pendingQuestions ]
 	);
 	const composerBusy = hasActiveRun || pendingQuestions.length > 0;
+	const pendingApprovalIds = useMemo(
+		() => pendingApprovals.map( ( request ) => request.toolCallId ),
+		[ pendingApprovals ]
+	);
 	// Which question the user chose to answer in their own words. Derived, so a
 	// stale prompt can't outlive the batch it belongs to.
 	const [ armedFreeFormQuestion, setArmedFreeFormQuestion ] = useState< string | null >( null );
@@ -242,6 +248,14 @@ function SessionViewContent( {
 		freeFormQuestion ??
 		pendingQuestions.find( ( q ) => typeof pendingAnswers[ q.question ] !== 'string' )?.question ??
 		null;
+	// After an answer, typing goes back to the composer.
+	const decideApprovalAndReturn = useCallback(
+		( toolCallId: string, decision: Parameters< typeof decideApproval >[ 1 ] ) => {
+			decideApproval( toolCallId, decision );
+			composerRef.current?.focus();
+		},
+		[ decideApproval ]
+	);
 	const answerTargetQuestion = useCallback(
 		( answer: string ) => {
 			if ( ! targetQuestion ) {
@@ -256,7 +270,7 @@ function SessionViewContent( {
 		scrollNode,
 		sessionId: draftKey,
 		content: data,
-		paused: pendingQuestions.length > 0,
+		paused: pendingQuestions.length > 0 || pendingApprovals.length > 0,
 	} );
 	useSessionCommands( sessionId );
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
@@ -519,6 +533,7 @@ function SessionViewContent( {
 					<Composer
 						ref={ composerRef }
 						busy={ composerBusy }
+						locked={ pendingApprovals.length > 0 }
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
 						onSend={ sendWithAutoStart }
@@ -604,6 +619,8 @@ function SessionViewContent( {
 						freeFormQuestion={ freeFormQuestion }
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
+						pendingApprovals={ pendingApprovalIds }
+						onDecideApproval={ decideApprovalAndReturn }
 					/>
 				) : null }
 			</div>

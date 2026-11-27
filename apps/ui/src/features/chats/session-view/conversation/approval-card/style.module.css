@@ -1,0 +1,43 @@
+/* Spans the composer's width, with its text inset as the composer's is. */
+.card {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	padding: var( --space-3 ) var( --space-3_5 );
+	border-radius: var( --radius-2xl );
+	background-color: light-dark( var( --surface-1 ), var( --surface-2 ) );
+	overflow-anchor: none;
+}
+
+/* The answers show the focus ring as the user tabs to them. */
+.card:focus {
+	outline: none;
+}
+
+.title {
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-semibold );
+	line-height: var( --text-sm--line-height );
+	overflow-wrap: anywhere;
+}
+
+.consequences {
+	margin-block-start: var( --space-0_5 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+	overflow-wrap: anywhere;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var( --space-1 );
+	margin-block-start: var( --space-3 );
+}
+
+/* "Always allow" relaxes a destructive gate, so it reads as destructive too. */
+.alwaysAllow {
+	border-color: var( --destructive );
+	color: var( --destructive );
+}

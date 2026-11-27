@@ -79,6 +79,9 @@ export function ComposerSkeleton() {
 
 interface ComposerProps {
 	busy: boolean;
+	// A request for approval waits: nothing can be typed or sent, so nothing is queued, but the
+	// turn can still be stopped.
+	locked?: boolean;
 	isInterrupting?: boolean;
 	model: AiModelId;
 	onSend: (
@@ -140,6 +143,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
 		busy,
+		locked = false,
 		isInterrupting = false,
 		model,
 		onSend,
@@ -414,7 +418,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		const trimmed = value.trim();
 		// Read at send time: the preview may have staged notes a moment ago.
 		const sentNotes = busy ? [] : getStagedAnnotations( annotationSiteId );
-		if ( sending || ( ! trimmed && attachments.length === 0 && sentNotes.length === 0 ) ) {
+		if (
+			locked ||
+			sending ||
+			( ! trimmed && attachments.length === 0 && sentNotes.length === 0 )
+		) {
 			return;
 		}
 		if ( blockingNotice || isOutOfCredits ) {
@@ -484,6 +492,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		sending,
 		attachments,
 		busy,
+		locked,
 		blockingNotice,
 		isOutOfCredits,
 		shake,
@@ -513,10 +522,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [] );
 
-	const showStop = ! isField && busy && ( sending || ! hasContent );
+	const showStop = ! isField && busy && ( sending || ! hasContent || locked );
 	const showStart = ! busy && ! sending && ! hasContent && !! onStartSite;
 	const canSend = hasContent && ! sending;
-	const placeholder = answerQuestion
+	const placeholder = locked
+		? __( 'Answer the request to continue' )
+		: answerQuestion
 		? __( 'Your answer' )
 		: placeholderOverride ??
 		  /* translators: %s: the product name. */
@@ -573,6 +584,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							ref={ textareaRef }
 							className={ clsx( styles.input, placeholderBusy && styles.inputShimmering ) }
 							placeholder={ placeholder }
+							readOnly={ locked }
 							aria-label={
 								ariaLabel ??
 								( answerQuestion

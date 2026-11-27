@@ -1,4 +1,5 @@
 import type { SessionEntry } from '@/data/core';
+import type { ApprovalDecision, ApprovalRequest } from '@studio/agent/protocol/approvals';
 
 export function visualAnnotationsEntry(
 	visualAnnotations: Array< {
@@ -127,5 +128,45 @@ export function askUserAnswerEntry( id: string, text: string ): SessionEntry {
 			text,
 			source: 'ask_user',
 		},
+	} as SessionEntry;
+}
+
+// A request to approve the call `assistantToolCallEntry` makes.
+export function approvalRequestEntry(
+	request: Partial< ApprovalRequest > = {},
+	toolCallId = 'tool-call-1'
+): SessionEntry {
+	return {
+		type: 'custom',
+		id: `approval-request-${ toolCallId }`,
+		parentId: null,
+		timestamp: '2026-06-05T12:00:00.500Z',
+		customType: 'studio.approval_request',
+		data: {
+			toolCallId,
+			toolName: 'site_delete',
+			title: 'Delete site “My Fresh Website”?',
+			consequences: [
+				'This will remove the site from Studio. Its files will stay on your computer.',
+			],
+			canAlwaysAllow: false,
+			approvedLabel: 'Site deletion approved',
+			deniedLabel: 'Site deletion denied',
+			...request,
+		},
+	} as SessionEntry;
+}
+
+export function approvalDecisionEntry(
+	decision: ApprovalDecision,
+	toolCallId = 'tool-call-1'
+): SessionEntry {
+	return {
+		type: 'custom',
+		id: `approval-decision-${ toolCallId }`,
+		parentId: null,
+		timestamp: '2026-06-05T12:00:00.700Z',
+		customType: 'studio.approval_decision',
+		data: { toolCallId, decision },
 	} as SessionEntry;
 }

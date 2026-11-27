@@ -1,10 +1,11 @@
+import { getExpiredApprovalLabel, type ApprovalRequest } from '@studio/agent/protocol/approvals';
 import { getAiSkillCommands } from '@studio/agent/protocol/slash-commands';
 import { getSkillDisplayName } from '@studio/common/lib/skill-draft';
 import { Button, CodeBlock, CollapsiblePanel, Spinner } from '@studio/ds';
-import { CircleStopIcon, ChevronDownIcon, CircleCheckIcon } from '@studio/ds/icons';
+import { CircleStopIcon, ChevronDownIcon, CircleCheckIcon, XIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { CircleAlertIcon } from 'lucide-react';
+import { CheckIcon, CircleAlertIcon } from 'lucide-react';
 import {
 	Fragment,
 	memo,
@@ -116,9 +117,35 @@ export const ToolUseRow = memo( function ToolUseRow( {
 	);
 } );
 
+// What became of a request for approval, in a row like a tool's.
+export const ApprovalRow = memo( function ApprovalRow( {
+	request,
+	state,
+}: {
+	request: ApprovalRequest;
+	state: 'approved' | 'denied' | 'expired';
+} ) {
+	return (
+		<div data-trace-row>
+			<span className={ styles.traceLine }>
+				{ state === 'approved' ? <CheckIcon size={ 16 } aria-hidden="true" /> : <XIcon /> }
+				<span className={ styles.traceTitle }>
+					{ state === 'approved'
+						? request.approvedLabel
+						: state === 'denied'
+						? request.deniedLabel
+						: getExpiredApprovalLabel() }
+				</span>
+			</span>
+		</div>
+	);
+} );
+
+// Questions, requests for approval, and artifacts stay in view while the turn's activity is folded.
 function isPersistentItem( item: TurnActivity[ 'items' ][ number ] ) {
 	return (
 		item.kind === 'agent-question-batch' ||
+		item.kind === 'approval' ||
 		item.kind === 'chat-artifact' ||
 		( item.kind === 'assistant-text' && item.persistent )
 	);

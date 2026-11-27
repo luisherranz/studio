@@ -19,9 +19,14 @@ import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
+import { ApprovalCard } from '@/features/chats/session-view/conversation/approval-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
-import { ToolUseRow, TurnActivityLine } from '@/features/chats/session-view/conversation/trace';
+import {
+	ApprovalRow,
+	ToolUseRow,
+	TurnActivityLine,
+} from '@/features/chats/session-view/conversation/trace';
 import {
 	entriesToTranscriptItems,
 	getProgressMessage,
@@ -31,6 +36,7 @@ import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import styles from './style.module.css';
 import type { LoadedAiSession } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
+import type { ApprovalDecision } from '@studio/agent/protocol/approvals';
 
 const ChatArtifact = memo( function ChatArtifact( {
 	widgets,
@@ -125,6 +131,8 @@ export const Conversation = memo( function Conversation( {
 	freeFormQuestion,
 	onAnswerQuestion,
 	onChooseFreeForm,
+	pendingApprovals,
+	onDecideApproval,
 }: {
 	data: LoadedAiSession;
 	isRunning: boolean;
@@ -136,12 +144,16 @@ export const Conversation = memo( function Conversation( {
 	freeFormQuestion: string | null;
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
+	// The ids of the tool calls whose approval the run waits on, oldest first.
+	pendingApprovals: string[];
+	onDecideApproval: ( toolCallId: string, decision: ApprovalDecision ) => void;
 } ) {
 	const entries = data.entries;
 	const items = useStableItems(
 		useMemo(
-			() => entriesToTranscriptItems( entries, { running: isRunning, startedAt } ),
-			[ entries, isRunning, startedAt ]
+			() =>
+				entriesToTranscriptItems( entries, { running: isRunning, startedAt, pendingApprovals } ),
+			[ entries, isRunning, startedAt, pendingApprovals ]
 		)
 	);
 	const progressMessage = useMemo( () => getProgressMessage( entries ), [ entries ] );
@@ -198,6 +210,16 @@ export const Conversation = memo( function Conversation( {
 							{ ...joined }
 						/>
 					);
+				case 'approval':
+					return item.state === 'pending' ? (
+						<ApprovalCard
+							key={ item.key }
+							request={ item.request }
+							onDecide={ ( decision ) => onDecideApproval( item.request.toolCallId, decision ) }
+						/>
+					) : (
+						<ApprovalRow key={ item.key } request={ item.request } state={ item.state } />
+					);
 				case 'chat-artifact':
 					return <ChatArtifact key={ item.key } widgets={ item.widgets } />;
 				case 'activity':
@@ -205,7 +227,10 @@ export const Conversation = memo( function Conversation( {
 						<TurnActivityLine
 							key={ item.key }
 							activity={ item }
-							waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
+							waitingOnUser={
+								item.status === 'running' &&
+								( pendingQuestions.size > 0 || pendingApprovals.length > 0 )
+							}
 							progressMessage={ item.status === 'running' ? progressMessage : null }
 							renderItems={ ( activityItems, visibleItems ) => (
 								<div className={ styles.activityItems }>

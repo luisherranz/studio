@@ -39,6 +39,8 @@ async function renderQuestion( pending: boolean ) {
 				freeFormQuestion={ null }
 				onAnswerQuestion={ onAnswerQuestion }
 				onChooseFreeForm={ onChooseFreeForm }
+				pendingApprovals={ [] }
+				onDecideApproval={ vi.fn() }
 			/>
 			<textarea aria-label="Composer" />
 		</>

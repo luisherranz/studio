@@ -30,6 +30,14 @@ export function supportsUserSkills( version: string | null ): boolean {
 	return !! version && compareVersions( version, USER_SKILLS_SERVER_VERSION ) >= 0;
 }
 
+// The first Studio whose agent asks for approval before destructive actions, and takes the
+// decisions (`/api/runs/:runId/approval`) and the always-allowed tools in the preferences.
+const AGENT_APPROVALS_SERVER_VERSION = '2.5.0';
+
+export function supportsAgentApprovals( version: string | null ): boolean {
+	return !! version && compareVersions( version, AGENT_APPROVALS_SERVER_VERSION ) >= 0;
+}
+
 export function isSupportedServerVersion( version: string | null ): boolean {
 	return !! version && compareVersions( version, MIN_SERVER_VERSION ) >= 0;
 }

@@ -3,6 +3,7 @@ import type {
 	StudioChatImage,
 	StudioVisualAnnotationSummary,
 } from '@/data/core';
+import type { ApprovalRequest } from '@studio/agent/protocol/approvals';
 
 export interface PendingQuestion {
 	question: string;
@@ -35,6 +36,8 @@ export interface AgentRunState {
 	isInterrupting: boolean;
 	pendingQuestions: PendingQuestion[];
 	pendingAnswers: Record< string, string >;
+	// The approval requests the run waits on, oldest first.
+	pendingApprovals: ApprovalRequest[];
 	queuedPrompts: QueuedPrompt[];
 }
 
@@ -45,6 +48,7 @@ export const initialAgentRunState: AgentRunState = {
 	isInterrupting: false,
 	pendingQuestions: [],
 	pendingAnswers: {},
+	pendingApprovals: [],
 	queuedPrompts: [],
 };
 
@@ -55,6 +59,7 @@ export type AgentRunAction =
 			startedAt: number;
 			interrupting: boolean;
 			pendingQuestions?: PendingQuestion[];
+			pendingApprovals?: ApprovalRequest[];
 	  }
 	| { type: 'send_pending'; startedAt: number; pendingFirstMessage?: boolean }
 	| { type: 'send_start'; runId: string; startedAt: number }
@@ -65,6 +70,8 @@ export type AgentRunAction =
 	| { type: 'question_answered'; question: string; answer: string }
 	| { type: 'question_answer_cleared'; question: string }
 	| { type: 'batch_dispatched' }
+	| { type: 'approval_requested'; request: ApprovalRequest }
+	| { type: 'approval_settled'; toolCallId: string }
 	| { type: 'queue_append'; prompt: QueuedPrompt }
 	| { type: 'queue_remove'; id: string }
 	| { type: 'queue_shift' }
@@ -92,6 +99,7 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				pendingQuestions: action.pendingQuestions?.length
 					? action.pendingQuestions
 					: state.pendingQuestions,
+				pendingApprovals: action.pendingApprovals ?? state.pendingApprovals,
 			};
 		case 'send_pending':
 			return {
@@ -116,6 +124,7 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				phase: state.phase === 'idle' ? 'idle' : 'winding_down',
 				pendingQuestions: [],
 				pendingAnswers: {},
+				pendingApprovals: [],
 			};
 		case 'run_ended':
 			// Preserve the queue across run boundaries so staged follow-ups
@@ -131,6 +140,7 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				isInterrupting: true,
 				pendingQuestions: [],
 				pendingAnswers: {},
+				pendingApprovals: [],
 			};
 		case 'questions_added':
 			return {
@@ -148,6 +158,21 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 		}
 		case 'batch_dispatched':
 			return { ...state, pendingQuestions: [], pendingAnswers: {} };
+		case 'approval_requested':
+			return state.pendingApprovals.some(
+				( request ) => request.toolCallId === action.request.toolCallId
+			)
+				? state
+				: { ...state, pendingApprovals: [ ...state.pendingApprovals, action.request ] };
+		case 'approval_settled':
+			return state.pendingApprovals.some( ( request ) => request.toolCallId === action.toolCallId )
+				? {
+						...state,
+						pendingApprovals: state.pendingApprovals.filter(
+							( request ) => request.toolCallId !== action.toolCallId
+						),
+				  }
+				: state;
 		case 'queue_append':
 			return { ...state, queuedPrompts: [ ...state.queuedPrompts, action.prompt ] };
 		case 'queue_remove':
@@ -162,9 +187,13 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 	}
 }
 
+// Whether the run waits on the user: a question, or a request for approval, still unanswered.
 export function hasUnansweredQuestion( state: AgentRunState ): boolean {
-	return state.pendingQuestions.some(
-		( pendingQuestion ) => typeof state.pendingAnswers[ pendingQuestion.question ] !== 'string'
+	return (
+		state.pendingApprovals.length > 0 ||
+		state.pendingQuestions.some(
+			( pendingQuestion ) => typeof state.pendingAnswers[ pendingQuestion.question ] !== 'string'
+		)
 	);
 }
 

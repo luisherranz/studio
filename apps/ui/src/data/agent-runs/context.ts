@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { AgentRunAction, SendMessageOptions, SessionStateStore } from './store';
+import type { ApprovalDecision } from '@studio/agent/protocol/approvals';
 
 export interface AgentRunStore {
 	stateStore: SessionStateStore;
@@ -8,6 +9,7 @@ export interface AgentRunStore {
 	interrupt: ( sessionId: string ) => Promise< void >;
 	answerQuestion: ( sessionId: string, question: string, answer: string ) => void;
 	clearQuestionAnswer: ( sessionId: string, question: string ) => void;
+	decideApproval: ( sessionId: string, toolCallId: string, decision: ApprovalDecision ) => void;
 }
 
 export const AgentRunContext = createContext< AgentRunStore | null >( null );

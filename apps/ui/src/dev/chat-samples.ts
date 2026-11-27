@@ -16,6 +16,8 @@ export interface ChatSample {
 	entries: SessionEntry[];
 	running?: boolean;
 	pendingQuestions?: string[];
+	// The tool calls whose approval the run waits on.
+	pendingApprovals?: string[];
 }
 
 const START = Date.parse( '2026-10-24T09:00:00Z' );
@@ -104,10 +106,41 @@ function writer() {
 				id: `artifact-${ entries.length }`,
 				widgets: [ { type: 'site-preview', widgetProps: { path: DESIGN_SYSTEM_PREVIEW_PATH } } ],
 			} ),
+		// A request for approval of the last call made; `decision` settles it.
+		approval: ( request: Record< string, unknown >, decision?: string ) => {
+			const toolCallId = `call-${ callCount }`;
+			custom( 'studio.approval_request', { toolCallId, ...request } );
+			if ( decision ) {
+				custom( 'studio.approval_decision', { toolCallId, decision } );
+			}
+		},
 		closed: ( status = 'success', errorMessage?: string ) =>
 			custom( 'studio.turn_closed', { status, errorMessage }, 3 ),
 	};
 }
+
+const SITE_DELETION = {
+	toolName: 'site_delete',
+	title: 'Delete site “My Fresh Website”?',
+	consequences: [
+		'This will remove the site from Studio. Its files will stay on your computer.',
+		'2 preview sites will be permanently deleted — this cannot be undone.',
+	],
+	canAlwaysAllow: false,
+	approvedLabel: 'Site deletion approved',
+	deniedLabel: 'Site deletion denied',
+};
+
+const POST_DELETION = {
+	toolName: 'wp_cli',
+	title: 'Delete post ID 1 on “My Fresh Website”?',
+	consequences: [
+		'The post will be permanently deleted, skipping the trash — this cannot be undone.',
+	],
+	canAlwaysAllow: true,
+	approvedLabel: 'WP-CLI command approved',
+	deniedLabel: 'WP-CLI command denied',
+};
 
 // A stand-in for a site screenshot, served by the playground's
 // `readLocalMediaFile`.
@@ -362,6 +395,47 @@ export const chatSamples: ChatSample[] = [
 				{ label: 'Captions', description: 'A short description below each photo.' },
 				{ label: 'Photo only', description: 'Keep the gallery focused on the images.' },
 			] );
+		} ),
+	},
+	{
+		title: 'Pending approval request',
+		running: true,
+		pendingApprovals: [ 'call-2' ],
+		entries: transcript( ( t ) => {
+			t.prompt( 'Delete the sample post, please.' );
+			t.assistant( {
+				name: 'wp_cli',
+				args: { command: 'post list --post_type=post' },
+				result: 'ID\tpost_title\n1\tHello world!',
+			} );
+			t.assistant( 'The sample post is "Hello world!" (ID 1). Deleting it now.', {
+				name: 'wp_cli',
+				args: { command: 'post delete 1 --force' },
+			} );
+			t.approval( POST_DELETION );
+		} ),
+	},
+	{
+		title: 'Decided approval requests',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Delete my site' );
+			t.assistant( { name: 'site_delete', args: { nameOrPath: 'My Fresh Website' } } );
+			t.approval( SITE_DELETION, 'deny' );
+			t.assistant(
+				'Deletion canceled — "My Fresh Website" is untouched. What would you like to do instead?'
+			);
+			t.closed();
+			t.prompt( 'Delete the sample post' );
+			t.assistant( {
+				name: 'wp_cli',
+				args: { command: 'post delete 1 --force' },
+				result: 'Success: Deleted post 1.',
+			} );
+			t.approval( POST_DELETION, 'approve' );
+			t.assistant( { name: 'site_delete', args: { nameOrPath: 'Old Site' } } );
+			t.approval( { ...SITE_DELETION, title: 'Delete site “Old Site”?' } );
+			t.assistant( 'Post 1 is deleted.' );
+			t.closed();
 		} ),
 	},
 	{

@@ -1,4 +1,5 @@
 import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
+import type { ApprovalDecision } from '@studio/agent/protocol/approvals';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { InspectorSelection } from '@studio/agent/protocol/inspector/selection';
@@ -231,6 +232,9 @@ interface ConnectorCapabilities {
 	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
 	// A Studio Cloud machine on an older Studio only lists them.
 	skillEditing: boolean;
+	// The host's agent asks for the user's approval before destructive actions, which Settings
+	// lets the user always allow per action. A Studio Cloud machine on an older Studio doesn't.
+	agentApprovals: boolean;
 }
 
 export interface Connector {
@@ -543,6 +547,12 @@ export interface Connector {
 	setSessionEnvironment( sessionId: string, environment: 'local' | 'live' ): Promise< void >;
 	interruptAgentRun( runId: string ): Promise< void >;
 	answerAgentQuestion( runId: string, answers: Record< string, string > ): Promise< void >;
+	// Answer one of the run's approval requests, named by the id of the tool call it gates.
+	decideAgentRunApproval(
+		runId: string,
+		toolCallId: string,
+		decision: ApprovalDecision
+	): Promise< void >;
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
 	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
 	onConnectionRestored?( listener: () => void ): () => void;
@@ -907,6 +917,8 @@ export interface UserPreferences {
 	accentColor?: string;
 	tintIntensity?: number;
 	contrast?: number;
+	// The agent tools whose approval requests the user always allows. Absent from older servers.
+	alwaysAllowedTools?: string[];
 }
 
 export interface AppGlobals {

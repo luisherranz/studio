@@ -17,6 +17,7 @@ import {
 } from '@studio/agent/protocol/tools';
 import { isStreamingReply } from '@/data/agent-runs/streaming-reply';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
+import type { ApprovalRequest } from '@studio/agent/protocol/approvals';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
 export interface AgentQuestionRenderItem {
@@ -61,6 +62,14 @@ type RenderItem =
 			kind: 'chat-artifact';
 			key: string;
 			widgets: StudioChatArtifactWidgetDraft[];
+	  }
+	| {
+			// A tool call that asked for approval: the card while the run waits for it, then
+			// a row. `expired` when its agent ended before it was answered.
+			kind: 'approval';
+			key: string;
+			request: ApprovalRequest;
+			state: 'pending' | 'approved' | 'denied' | 'expired';
 	  }
 	| { kind: 'progress'; key: string; text: string }
 	| { kind: 'error-marker'; key: string; message: string };
@@ -157,11 +166,32 @@ function isPromptEntry( entry: SessionEntry ): boolean {
 	);
 }
 
-export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
+// `pendingApprovals` are the ids of the calls the run waits on, oldest first: only the oldest
+// shows its card. A call with a request shows no tool row unless it was approved.
+export function entriesToRenderItems(
+	entries: SessionEntry[],
+	pendingApprovals: string[] = []
+): RenderItem[] {
 	// First pass: collect tool_call_id → tool_result pairings so each
-	// `toolCall` row can render its output inline.
+	// `toolCall` row can render its output inline, and each call's approval.
 	const resultsByToolCallId = new Map< string, NormalizedToolResult >();
+	const approvalsByToolCallId = new Map< string, ApprovalRequest >();
+	const decisionsByToolCallId = new Map< string, string >();
 	for ( const entry of entries ) {
+		if ( isStudioCustomEntryOfType( entry, 'studio.approval_request' ) ) {
+			const request = ( entry as StudioCustomEntry< 'studio.approval_request' > ).data;
+			if ( request ) {
+				approvalsByToolCallId.set( request.toolCallId, request );
+			}
+			continue;
+		}
+		if ( isStudioCustomEntryOfType( entry, 'studio.approval_decision' ) ) {
+			const data = ( entry as StudioCustomEntry< 'studio.approval_decision' > ).data;
+			if ( data ) {
+				decisionsByToolCallId.set( data.toolCallId, data.decision );
+			}
+			continue;
+		}
 		if ( entry.type !== 'message' ) continue;
 		const message = ( entry as { message?: unknown } ).message as PiToolResultLike | undefined;
 		if ( ! message || message.role !== 'toolResult' ) continue;
@@ -251,6 +281,31 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 					typeof block.name === 'string' &&
 					! HIDDEN_TOOL_ROWS.has( block.name )
 				) {
+					const request = approvalsByToolCallId.get( block.id );
+					if ( request ) {
+						const decision = decisionsByToolCallId.get( block.id );
+						const state =
+							decision === 'deny'
+								? 'denied'
+								: decision
+								? 'approved'
+								: pendingApprovals[ 0 ] === block.id
+								? 'pending'
+								: pendingApprovals.includes( block.id )
+								? null
+								: 'expired';
+						if ( state ) {
+							items.push( {
+								kind: 'approval',
+								key: `${ entryIndex }:${ blockIndex }:approval`,
+								request,
+								state,
+							} );
+						}
+						if ( state !== 'approved' ) {
+							return;
+						}
+					}
 					items.push( {
 						kind: 'tool-use',
 						key: `${ entryIndex }:${ blockIndex }:tool`,
@@ -356,9 +411,12 @@ function getTimestamp( entry: SessionEntry | undefined ): number | null {
  */
 export function entriesToTranscriptItems(
 	entries: SessionEntry[],
-	run: { running: boolean; startedAt: number | null } = { running: false, startedAt: null }
+	run: { running: boolean; startedAt: number | null; pendingApprovals?: string[] } = {
+		running: false,
+		startedAt: null,
+	}
 ): TranscriptItem[] {
-	const items = entriesToRenderItems( entries );
+	const items = entriesToRenderItems( entries, run.pendingApprovals );
 	const entryIndexOf = ( item: RenderItem ) => Number.parseInt( item.key, 10 );
 	const turns: Array< [ number, number ] > = [];
 	let turnStart = 0;
@@ -390,7 +448,7 @@ export function entriesToTranscriptItems(
 		) as StudioCustomEntry< 'studio.turn_closed' > | undefined;
 		const running = run.running && turnIndex === turns.length - 1 && ! closed;
 		const worked = turnItems.some(
-			( item ) => item.kind === 'tool-use' || item.kind === 'progress'
+			( item ) => item.kind === 'tool-use' || item.kind === 'progress' || item.kind === 'approval'
 		);
 		// Repeated DESIGN.md writes in one turn offer the design system once, at the last write.
 		const lastDesignSystem = [ ...turnItems ].reverse().find( isDesignSystemArtifact );
@@ -399,6 +457,10 @@ export function entriesToTranscriptItems(
 				return [];
 			}
 			if ( isDesignSystemArtifact( item ) && item !== lastDesignSystem ) {
+				return [];
+			}
+			// The run that asked hasn't reported the request yet, or its decision is on the way.
+			if ( item.kind === 'approval' && item.state === 'expired' && running ) {
 				return [];
 			}
 			return [ item.kind === 'tool-use' && running ? { ...item, running } : item ];
@@ -422,7 +484,12 @@ export function entriesToTranscriptItems(
 		const lastActionEntry = Math.max(
 			-1,
 			...visible
-				.filter( ( item ) => item.kind === 'tool-use' || item.kind === 'agent-question-batch' )
+				.filter(
+					( item ) =>
+						item.kind === 'tool-use' ||
+						item.kind === 'agent-question-batch' ||
+						item.kind === 'approval'
+				)
 				.map( entryIndexOf )
 		);
 		const activityItems = visible
@@ -430,6 +497,7 @@ export function entriesToTranscriptItems(
 				( item ) =>
 					item.kind === 'tool-use' ||
 					item.kind === 'agent-question-batch' ||
+					item.kind === 'approval' ||
 					item.kind === 'assistant-text' ||
 					item.kind === 'chat-artifact'
 			)

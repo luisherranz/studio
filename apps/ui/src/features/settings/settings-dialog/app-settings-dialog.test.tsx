@@ -1107,6 +1107,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 					localMachine: false,
 					globalSkills: true,
 					skillEditing: true,
+					agentApprovals: true,
 				},
 			},
 		} );

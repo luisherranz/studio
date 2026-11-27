@@ -9,6 +9,7 @@ import { UnsupportedError } from '../unsupported-error';
 import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
 import {
 	isSupportedServerVersion,
+	supportsAgentApprovals,
 	supportsUserSkills,
 	UnsupportedServerError,
 } from './server-version';
@@ -240,6 +241,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		// `studio ui` serves this UI itself; a remote server says in `init()`.
 		globalSkills: ! remote,
 		skillEditing: ! remote,
+		agentApprovals: ! remote,
 	};
 
 	return {
@@ -251,6 +253,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				}
 				capabilities.globalSkills = supportsUserSkills( version );
 				capabilities.skillEditing = supportsUserSkills( version );
+				capabilities.agentApprovals = supportsAgentApprovals( version );
 				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
 				// wake it, right after. So the stream runs only while the page has focus (the site
 				// preview's frame counts), and reopening it refetches what changed meanwhile. The
@@ -896,6 +899,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			await api( `/runs/${ encodeURIComponent( runId ) }/answer`, {
 				method: 'POST',
 				body: JSON.stringify( { answers } ),
+			} );
+		},
+		async decideAgentRunApproval( runId, toolCallId, decision ) {
+			await api( `/runs/${ encodeURIComponent( runId ) }/approval`, {
+				method: 'POST',
+				body: JSON.stringify( { toolCallId, decision } ),
 			} );
 		},
 		onAgentEvent( listener ) {

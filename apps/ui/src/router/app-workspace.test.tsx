@@ -207,6 +207,7 @@ describe( 'Studio workspace', () => {
 					localMachine: true,
 					globalSkills: true,
 					skillEditing: true,
+					agentApprovals: true,
 				},
 			},
 		} );
@@ -1406,6 +1407,7 @@ describe( 'Studio workspace', () => {
 					localMachine: true,
 					globalSkills: true,
 					skillEditing: true,
+					agentApprovals: true,
 				},
 			},
 		} );

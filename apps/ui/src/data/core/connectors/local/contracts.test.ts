@@ -170,4 +170,16 @@ describe( 'createLocalConnector server contracts', () => {
 			} )
 		);
 	} );
+
+	it( 'sends a run’s approval decision to the local server', async () => {
+		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
+		await connector().decideAgentRunApproval( 'run-1', 'call-1', 'always' );
+		expect( fetchMock ).toHaveBeenCalledWith(
+			'http://localhost:8081/api/runs/run-1/approval',
+			expect.objectContaining( {
+				method: 'POST',
+				body: JSON.stringify( { toolCallId: 'call-1', decision: 'always' } ),
+			} )
+		);
+	} );
 } );

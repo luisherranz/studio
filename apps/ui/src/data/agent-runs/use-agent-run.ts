@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import type { ApprovalDecision, ApprovalRequest } from '@studio/agent/protocol/approvals';
 import { useAgentRunStore } from './context';
 import {
 	hasUnansweredQuestion,
@@ -27,6 +28,8 @@ interface LiveAgentEvents {
 	// The user can re-click an option to change their pick until every
 	// question is answered, at which point the batch is dispatched.
 	pendingAnswers: Record< string, string >;
+	// The approval requests the run waits on, oldest first. The composer stays locked meanwhile.
+	pendingApprovals: ApprovalRequest[];
 	// Follow-up prompts the user staged while a turn was in flight. FIFO:
 	// the head auto-dispatches when the current run ends.
 	queuedPrompts: QueuedPrompt[];
@@ -34,6 +37,7 @@ interface LiveAgentEvents {
 	interrupt: () => Promise< void >;
 	answerQuestion: ( question: string, answer: string ) => void;
 	clearQuestionAnswer: ( question: string ) => void;
+	decideApproval: ( toolCallId: string, decision: ApprovalDecision ) => void;
 	removeQueuedPrompt: ( id: string ) => void;
 }
 
@@ -51,14 +55,22 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		interrupt: interruptRun,
 		answerQuestion: answerRunQuestion,
 		clearQuestionAnswer: clearRunQuestionAnswer,
+		decideApproval: decideRunApproval,
 	} = useAgentRunStore();
 	// Per-session slices keep their identity while other sessions update, so
 	// this only re-renders when this session's state actually changes.
 	const state = useSyncExternalStore( stateStore.subscribe, () =>
 		sessionId ? stateStore.getState()[ sessionId ] ?? initialAgentRunState : initialAgentRunState
 	);
-	const { phase, startedAt, isInterrupting, pendingQuestions, pendingAnswers, queuedPrompts } =
-		state;
+	const {
+		phase,
+		startedAt,
+		isInterrupting,
+		pendingQuestions,
+		pendingAnswers,
+		pendingApprovals,
+		queuedPrompts,
+	} = state;
 
 	const sendMessage = useCallback(
 		async ( prompt: string, options: SendMessageOptions = {} ) => {
@@ -114,6 +126,15 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		[ clearRunQuestionAnswer, sessionId ]
 	);
 
+	const decideApproval = useCallback(
+		( toolCallId: string, decision: ApprovalDecision ) => {
+			if ( sessionId ) {
+				decideRunApproval( sessionId, toolCallId, decision );
+			}
+		},
+		[ decideRunApproval, sessionId ]
+	);
+
 	const removeQueuedPrompt = useCallback(
 		( id: string ) => {
 			if ( ! sessionId ) {
@@ -131,16 +152,18 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		startedAt,
 		pendingQuestions,
 		pendingAnswers,
+		pendingApprovals,
 		queuedPrompts,
 		sendMessage,
 		interrupt,
 		answerQuestion,
 		clearQuestionAnswer,
+		decideApproval,
 		removeQueuedPrompt,
 	};
 }
 
-/** Sessions waiting on the user's answer to a question. */
+/** Sessions waiting on the user's answer to a question or a request for approval. */
 export function useSessionsNeedingInput(): string[] {
 	const { stateStore } = useAgentRunStore();
 	// Joined so the snapshot compares by value; a fresh array would re-render forever.

@@ -492,6 +492,16 @@ describe( 'createLocalConnector for a remote server', () => {
 		} );
 	} );
 
+	it( 'says the agent asks for approval only on a server whose agent does', async () => {
+		expect( ( await start( 'https://approvals.cloud.test' ) ).capabilities.agentApprovals ).toBe(
+			true
+		);
+		fetchMock.mockImplementation( async () => Response.json( { version: '2.4.0' } ) );
+		expect( ( await start( 'https://no-approvals.cloud.test' ) ).capabilities.agentApprovals ).toBe(
+			false
+		);
+	} );
+
 	it( 'keeps the event stream open only while the page has focus', async () => {
 		await start( 'https://m1.cloud.test' );
 		const opened = streamsOf( 'https://m1.cloud.test' );
