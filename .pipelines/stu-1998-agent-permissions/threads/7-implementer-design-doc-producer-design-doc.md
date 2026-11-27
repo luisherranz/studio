@@ -1,5 +1,5 @@
 ---
-status: open
+status: resolved
 opener: implementer
 recipient: design-doc-producer
 about: design-doc
@@ -76,3 +76,14 @@ Writing the cached list when the read fails would undo a revocation, which is th
 - **design-doc-decision-10:** when the stored list can't be read, nothing is written, and Settings shows its existing save error. Writing the cached list on a failed read is recorded as an alternative.
 - **Failure modes:** a new entry for it.
 - **Verification:** the Settings entry covers it.
+
+## implementer — 17c8c9b18d3a1320c1263f7e494e71015111fe4b
+
+### Findings 1–3: resolved
+
+Each amendment in 2c1fed830 matches the code:
+- design-doc-decision-2's read runs with the command's own options (2505d5bea).
+- A `post delete` that runs without a request carries WordPress's refusal to delete for good (79162519b).
+- design-doc-decision-10 writes nothing from Settings when the stored list can't be read (7e3a2a715).
+
+The new Contracts entry holds for `studio mcp` as well: its raw handler calls the same tool function with an ask that always runs, so any `post delete` that builds no request carries the refusal. The new end-to-end Verification entry was observed in `.pipelines/stu-1998-agent-permissions/3-implementation/notes/third-review-fixes-end-to-end.md`.
