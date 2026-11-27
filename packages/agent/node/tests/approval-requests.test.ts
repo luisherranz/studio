@@ -446,6 +446,8 @@ describe( 'wp_cli', () => {
 			'plugin delete akismet hello',
 			'plugin uninstall akismet',
 			'plugin delete --all --exclude=akismet,hello',
+			// WP-CLI keeps the last `--exclude` only.
+			'plugin delete --all --exclude=akismet --exclude=hello',
 			'theme delete twentytwenty',
 			'theme delete twentytwenty --force',
 			'theme delete --all',
@@ -494,6 +496,10 @@ describe( 'wp_cli', () => {
 			],
 			[
 				'Delete every plugin on “My Site” except “akismet”, “hello”?',
+				'The plugin files will be removed from the site.',
+			],
+			[
+				'Delete every plugin on “My Site” except “hello”?',
 				'The plugin files will be removed from the site.',
 			],
 			[

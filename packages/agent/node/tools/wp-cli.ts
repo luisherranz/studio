@@ -213,6 +213,13 @@ const BUILDING_COMMANDS = new Set( [
 const isFlag = ( arg: string, name: string ) =>
 	arg === `--${ name }` || arg.startsWith( `--${ name }=` );
 
+// The value WP-CLI takes for an option: the last one given, when a command repeats it.
+const optionValue = ( args: string[], name: string ) =>
+	args
+		.filter( ( arg ) => arg.startsWith( `--${ name }=` ) )
+		.pop()
+		?.slice( `--${ name }=`.length );
+
 // WP-CLI's global flags that run PHP the agent supplies, whatever the command.
 const runsSuppliedPhp = ( args: string[] ) =>
 	args.some( ( arg ) => isFlag( arg, 'exec' ) || isFlag( arg, 'require' ) );
@@ -300,7 +307,7 @@ const KEEP_TRASHED_POSTS =
  * the network's other sites.
  */
 function networkSiteAddress( args: string[] ): string | undefined {
-	const url = args.find( ( arg ) => isFlag( arg, 'url' ) )?.slice( '--url='.length );
+	const url = optionValue( args, 'url' );
 	return url ? url.replace( /^https?:\/\//, '' ).replace( /\/+$/, '' ) : undefined;
 }
 
@@ -485,10 +492,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 						...sharedFiles,
 				  ];
 			// `--all` leaves out the plugins `--exclude` lists, separated by commas.
-			const excluded = ( args.find( ( arg ) => arg.startsWith( '--exclude=' ) ) ?? '' )
-				.slice( '--exclude='.length )
-				.split( ',' )
-				.filter( Boolean );
+			const excluded = ( optionValue( args, 'exclude' ) ?? '' ).split( ',' ).filter( Boolean );
 			if ( has( 'all' ) && excluded.length ) {
 				return ask(
 					keepsFiles
@@ -588,7 +592,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 			break;
 		case 'user delete':
 			if ( identified ) {
-				const reassign = args.find( ( arg ) => arg.startsWith( '--reassign=' ) )?.split( '=' )[ 1 ];
+				const reassign = optionValue( args, 'reassign' );
 				return ask(
 					sprintf(
 						/* translators: 1: quoted user IDs, logins, or emails, 2: site name */
