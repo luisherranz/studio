@@ -33,8 +33,8 @@ const agent = createAgent( { host } );
 // A conversation turn: the prompt, the model's tool calls, its answer. `ai` is
 // the provider's connection to the model (`@studio/providers/services`).
 const session = await agent.sessions.create();
-const turn = agent.runTurn( { session, prompt, ai, activeSite, onEvent, onAskUser } );
-await turn.result; // turn.interrupt(), turn.hasTool( name )
+const turn = agent.runTurn( { session, prompt, ai, activeSite, onEvent, onAskUser, approvals } );
+await turn.result; // turn.interrupt(), turn.decide( toolCallId, decision ), turn.hasTool( name )
 
 // The tools alone, for an agent that runs them itself, such as one connected to
 // `studio mcp`: `studio_instructions` first, which hands it the prompt and the
@@ -43,6 +43,8 @@ const tools = agent.tools( { imageGeneration, canAskUser, imageLink, picker } );
 ```
 
 `createAgent` holds no state: sessions are files, and turns are independent. Two agents with different hosts can run in one process.
+
+`approvals` is who answers the turn's approval requests (`TurnApprovals`): `requested( request )` when one waits for a decision, and `settled( toolCallId, decision )` once for each, however it was decided. The app shows each request and answers it with `turn.decide( toolCallId, 'approve' | 'always' | 'deny' )`; `interrupt()` denies the ones still waiting. Without `approvals`, an action that would ask doesn't run, as in `studio code --json` from a shell. The CLI is the turn's `approvals` in the terminal, and relays them as `approval.requested` and `approval.settled` events when an app forked it. Requests and decisions are recorded in the session as `studio.approval_request` and `studio.approval_decision` entries.
 
 ### The host
 
@@ -84,6 +86,23 @@ export const startSiteTool = defineTool(
 ```
 
 A definition runs once bound to a host: `agent.tools()` returns bound tools, and `bindTool( definition, host )` binds one an app defines itself, as `studio mcp` does for its WordPress library tools.
+
+A tool that can delete or overwrite the user's work asks for approval from its handler, once it knows what it acts on and before it acts, with words the user reads on every surface:
+
+```ts
+const notRun = await context.askApproval( {
+	title: sprintf( __( 'Delete site “%s”?' ), site.name ),
+	consequences: [ __( 'This will remove the site from Studio. Its files will stay on your computer.' ) ],
+	canAlwaysAllow: false,
+	approvedLabel: __( 'Site deletion approved' ),
+	deniedLabel: __( 'Site deletion denied' ),
+} );
+if ( notRun ) {
+	return notRun;
+}
+```
+
+It resolves with nothing when the call may run: the user approved it, or always allows the tool (`canAlwaysAllow` tools only, read from the user preferences at every call). Otherwise it resolves with the "Not run:" result the tool returns without acting. In a turn the ask goes to the turn's `approvals`; through `rawHandler`, which `studio mcp` dispatches, every call runs, and the agent app's own approvals apply.
 
 A tool, or a mention in the prompt, that only makes sense in some apps depends on what the host provides, such as `host.ui`, so it never reaches an app where it would do nothing. The prompt's tool list is generated from the registered tools' snippets, so only behavioral mentions elsewhere in the prompt need that care.
 
