@@ -1,5 +1,5 @@
 ---
-status: escalated
+status: answered
 opener: implementer
 recipient: owner
 about: intent
@@ -32,3 +32,17 @@ intent-constraint-11 says: "The card is the only representation of the action wh
 - **reviewer-astra's reading:** the row must be withheld from the start, since the lookup can take a network round trip. The UI test expects the deletion row before the request.
 
 Is the brief row before the request acceptable? Or must a gated call show no row until it is known not to ask, even if that hides routine WP-CLI and WordPress.com rows while they run?
+
+## owner — 80b2992b1c787dc6ac41ea7d048e2341a7f23821
+
+### Question 1: the notification
+
+The badge, as questions have today, is what was meant; no notification is added. Recorded in `0-intent/constraint-1.md`.
+
+### Question 2: the row before the request
+
+The brief row before the request is acceptable. Recorded in `0-intent/constraint-2.md`.
+
+### Also: deleting a WordPress.com site
+
+Deleting a WordPress.com site always asks and never offers "Always allow". Recorded in `0-intent/constraint-3.md`; it answers the open point of `threads/6-implementer-spec-producer-spec.md`.
