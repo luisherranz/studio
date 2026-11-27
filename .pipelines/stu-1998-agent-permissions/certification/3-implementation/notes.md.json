@@ -1,7 +1,7 @@
 {
   "inputs": [
     "1-spec/spec.md@ab35af6f802c",
-    "2-design-doc/design-doc.md@299fbf838c68",
+    "2-design-doc/design-doc.md@25dcab696b82",
     "threads/4-implementer-owner-intent.md@4b5369abae26"
   ]
 }
