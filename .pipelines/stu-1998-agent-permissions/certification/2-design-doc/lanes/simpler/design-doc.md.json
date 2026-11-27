@@ -1,0 +1,6 @@
+{
+  "inputs": [
+    "1-spec/spec.md@62481484b55d",
+    "2-design-doc/lanes/direct/design-doc.md@baf9d0327e0e"
+  ]
+}
