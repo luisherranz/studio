@@ -102,7 +102,7 @@ if ( notRun ) {
 }
 ```
 
-It resolves with nothing when the call may run: the user approved it, or always allows the tool (`canAlwaysAllow` tools only, read from the user preferences at every call). Otherwise it resolves with the "Not run:" result the tool returns without acting. In a turn the ask goes to the turn's `approvals`; through `rawHandler`, which `studio mcp` dispatches, every call runs, and the agent app's own approvals apply.
+It resolves with nothing when the call may run: the user approved it, or always allows the tool (`canAlwaysAllow` tools only, read from the user preferences at every call). Otherwise it resolves with the "Not run:" result the tool returns without acting. In a turn the ask goes to the turn's `approvals`; through `rawHandler`, which `studio mcp` dispatches, every call runs, and the agent app's own approvals apply. So what the tool tells the agent about confirming goes in its `approvalNote` option rather than its description: `asked` ends the description in a turn, where the user approves the call when it runs, and `unasked` where nothing asks, such as telling an outside agent to confirm with the user first.
 
 A tool, or a mention in the prompt, that only makes sense in some apps depends on what the host provides, such as `host.ui`, so it never reaches an app where it would do nothing. The prompt's tool list is generated from the registered tools' snippets, so only behavioral mentions elsewhere in the prompt need that care.
 
