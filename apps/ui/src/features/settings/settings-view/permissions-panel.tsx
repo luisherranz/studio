@@ -45,8 +45,8 @@ export function PermissionsPanel() {
 							options={ options }
 							onChange={ ( value ) =>
 								// The list as stored now: a request's "Always allow" or `/permissions` may
-								// have changed it while Settings stayed open, without a refetch. Without
-								// it, nothing is written, so a stale list can't restore what was revoked.
+								// have changed it while Settings stayed open, without a refetch. When it
+								// can't be read, nothing is written, so a stale list can't restore a revoked tool.
 								void connector.getUserPreferences().then(
 									( stored ) => {
 										setReadFailed( false );
