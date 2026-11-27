@@ -1,0 +1,12 @@
+lint-review: 84 changed JavaScript/TypeScript files and one changed stylesheet
+oxlint: pass
+All matched files use Prettier code style!
+eslint: pass
+typecheck: pass
+knip: pass
+ Test Files  190 passed (190)
+      Tests  2111 passed (2111)
+
+[e2e] browsers: failed (exit 228) after 0 s. The end of its log:
+✖ Finalizing package [FAILED: ENOSPC: no space left on device, mkdir '/tmp/electron-packager/tmp-fU9ket/resources/cli/node_modules']
+[env] `studio auth status` finds the owner's login from <Studio login file> invalid or expired. Owner: run `studio auth login` in your own Studio (or log in from the Studio app), then run the evals again. Agents cannot log in themselves: `open` is shimmed for them.

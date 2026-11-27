@@ -1,0 +1,10 @@
+[
+  {
+    "scheme": "light",
+    "text": "Delete post ID 1 on “My Fresh Website”?\n\nThe post will be permanently deleted, skipping the trash — this cannot be undone.\n\nYes, go ahead\nAlways allow\nNo, stop"
+  },
+  {
+    "scheme": "dark",
+    "text": "Delete post ID 1 on “My Fresh Website”?\n\nThe post will be permanently deleted, skipping the trash — this cannot be undone.\n\nYes, go ahead\nAlways allow\nNo, stop"
+  }
+]

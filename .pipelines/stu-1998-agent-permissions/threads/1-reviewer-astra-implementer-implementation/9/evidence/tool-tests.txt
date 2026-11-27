@@ -1,0 +1,4 @@
+ ✓ |agent| node/tests/wpcom-request.test.ts > wpcom_request > approval > names a plugin change by the field the API it reaches reads, and never sends it unapproved 16ms
+ ✓ |agent| node/tests/approval-requests.test.ts > wp_cli > post delete without --force, on posts kept by a WP-CLI double > judges and names the multisite site the command addresses 1ms
+ Test Files  2 passed (2)
+      Tests  63 passed (63)

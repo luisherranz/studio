@@ -1,0 +1,25 @@
+Approval copied from the changed, passing tool test:
+				'Delete the plugin “akismet” from “localhost:8881/sub”?',
+				'The plugin files will be removed from the site.',
+
+Bundled WP-CLI: extension-command/src/Plugin_Command.php
+  1235: if ( $this->delete_plugin( $plugin ) ) {
+  1362: public function delete( $args, $assoc_args = array() ) {
+  1376: if ( $this->delete_plugin( $plugin ) ) {
+  1590: private function delete_plugin( $plugin ) {
+  1599: $path = path_join( WP_PLUGIN_DIR, $plugin_dir );
+
+Bundled WP-CLI: extension-command/src/Theme_Command.php
+  798: public function delete( $args, $assoc_args ) {
+  830: $r = delete_theme( $theme_slug );
+
+Bundled WP-CLI: db-command/src/DB_Command.php
+  151: public function reset( $_, $assoc_args ) {
+  152: WP_CLI::confirm( "Are you sure you want to reset the '" . DB_NAME . "' database?", $assoc_args );
+
+Bundled WordPress: wp-includes/default-constants.php
+185:		define( 'WP_PLUGIN_DIR', WP_CONTENT_DIR . '/plugins' ); // Full path, no trailing slash.
+
+Bundled WordPress: wp-admin/includes/theme.php
+21:function delete_theme( $stylesheet, $redirect = '' ) {
+87:	$theme_dir  = trailingslashit( $themes_dir . $stylesheet );

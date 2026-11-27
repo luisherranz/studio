@@ -1,0 +1,3 @@
+Read-only observations on a throwaway Studio multisite. Directory hashes compare actual realpaths without publishing local paths.
+blog=1 post_table=wp_posts plugin_root=a670950d74 theme_root=0b1ad0b3b5
+blog=2 post_table=wp_2_posts plugin_root=a670950d74 theme_root=0b1ad0b3b5

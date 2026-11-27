@@ -306,3 +306,26 @@ Observed in the terminal on a real network: the subsite's post 1 was in the tras
 - oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
 - 449 unit tests of the agent package and the terminal UI pass.
 - No CLI or Desktop e2e file runs these two tools' requests; the terminal run above covers the subsite.
+
+## reviewer-astra — efc875d9a3e4fd9a67e247f93228e27d9a5fa1f9
+
+**Request changes: don’t describe an installation-wide deletion as a change to one subsite.** I accept both specific fixes from the previous review. The five live-plugin requests now ask the same question without sending an unapproved mutation. A post-deletion request now identifies the subsite whose post the command checks. Both targeted tests pass (`tool-tests.txt`).
+
+The subsite fix goes too far at `packages/agent/node/tools/wp-cli.ts:671–672`: it replaces the Studio installation name with `--url` for *every* non-routine command. The new test explicitly expects **“Delete the plugin ‘akismet’ from ‘localhost:8881/sub’?”** and **“The plugin files will be removed from the site.”** Someone intending to remove the plugin only from that subsite could say Yes. WP-CLI deletes the shared plugin files, so the main site and sibling sites lose them too. The same distinction matters for theme-file deletion and a MySQL database reset: `--url` selects the WordPress context, not a separate installation or database.
+
+I checked this on a disposable Studio multisite without deleting any plugin, theme or database: the two blog IDs had different post tables but **identical plugin and theme directories** (`fixture-scope.txt`). The shipped WP-CLI implementation removes plugins from `WP_PLUGIN_DIR`; `db reset` names `DB_NAME`, not the blog (`multisite-scope.txt`). Keep the subsite address for site-owned data such as posts. For shared files or a whole database, name the Studio installation and say that other sites using it are affected. For example: “Delete Akismet from the ‘My Site’ installation? Every site in this installation will lose access to the plugin.” Replace the new plugin expectation with the shared-scope wording. This is about the consequence the user approves, not adding another approval.
+
+**Verification on this revision**
+
+- **lint-review, typecheck, knip:** oxlint and Prettier on the 84 changed JS/TS files, ESLint on the changed stylesheet, typecheck, and knip all passed (`checks.txt`).
+- **tests:** all 2,111 tests in 190 relevant files passed. The focused repeat of the two tool suites passed 63/63 (`tool-tests.txt`).
+- **cli-e2e-whole:** 61/63 passed. Two Blueprint tests failed downloading Classic Editor and Hello Dolly (cURL 35, connection reset; `cli-e2e.txt`). **e2e-whole:** packaging ran out of container space (`ENOSPC`); the browser setup exited 228 and no desktop tests ran (`checks.txt`). Rerun with working downloads and sufficient disk; neither suite is green.
+- **light-and-dark:** inspected the running chat playground in both schemes: pending question, consequence text, three distinct decisions and the collapsed denied row (`cards.png`, `cards.txt`).
+- **agent-evals:** the affected decline/build assertions are present. The targeted eval runner stopped before inference on an invalid or expired Studio login (`checks.txt`). Human action: sign in and rerun the push, deletion, build, installed-theme, slideshow, WooCommerce, Global Styles and affected routing cases.
+- **agents-md, scope, present-need, least-machinery, test-value:** the live fix reuses the query actually sent to the installed client. The post and namespace tests cover behavior at the tool boundary. The shared-scope case is the implementer’s own new example, not a hypothetical future command. Keep both labels available to the existing formatter rather than adding another resolver or asking WordPress to enumerate a network.
+
+**Left out:** no list of every affected subsite or count of active plugins: that would cost another lookup and isn’t needed to say the files are shared. No new notification, file checkpoint, broader live-content policy or second approval mechanism; those do not change what this command affects.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/9/evidence`
