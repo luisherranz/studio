@@ -7,7 +7,8 @@ import {
 import { emitEvent, type TurnCompletedStatus } from 'cli/ai/json-events';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
-import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
+import type { AskUserQuestion, SiteInfo, TurnApprovals } from '@studio/agent/node';
+import type { ApprovalDecision } from '@studio/agent/protocol/approvals';
 
 export interface AiOutputAdapter {
 	currentProvider: ProviderId;
@@ -15,6 +16,9 @@ export interface AiOutputAdapter {
 	activeSite: SiteInfo | null;
 	onSiteSelected: ( ( site: SiteInfo ) => void ) | null;
 	onInterrupt: ( () => void ) | null;
+	// Who answers the turn's approval requests; none when no one can.
+	readonly approvals: TurnApprovals | undefined;
+	onApprovalDecision: ( ( toolCallId: string, decision: ApprovalDecision ) => void ) | null;
 
 	start(): void;
 	stop(): void;
@@ -47,26 +51,53 @@ export class JsonAdapter implements AiOutputAdapter {
 	activeSite: SiteInfo | null = null;
 	onSiteSelected: ( ( site: SiteInfo ) => void ) | null = null;
 	onInterrupt: ( () => void ) | null = null;
+	onApprovalDecision: ( ( toolCallId: string, decision: ApprovalDecision ) => void ) | null = null;
 	onBeforeExit: ( () => Promise< void > ) | null = null;
 	permissionResponse: Record< string, string > | null = null;
 
 	private ipcMessageListener: ( ( message: unknown ) => void ) | null = null;
 	private activeSessionId = '';
 
+	// Forked by a Studio app, which shows each request and sends back its decision.
+	// A run from a shell has no one to ask.
+	get approvals(): TurnApprovals | undefined {
+		if ( typeof process.send !== 'function' ) {
+			return undefined;
+		}
+		return {
+			requested: ( request ) =>
+				emitEvent( { type: 'approval.requested', timestamp: new Date().toISOString(), request } ),
+			settled: ( toolCallId, decision ) =>
+				emitEvent( {
+					type: 'approval.settled',
+					timestamp: new Date().toISOString(),
+					toolCallId,
+					decision,
+				} ),
+		};
+	}
+
 	start(): void {
 		// When forked from Studio, route the parent's IPC `interrupt` message
-		// to onInterrupt. SIGTERM from the parent is swallowed by module-level
-		// handlers (e.g. wordpress-server-manager), so we can't rely on signals.
+		// to onInterrupt, and its `approval` message to onApprovalDecision.
+		// SIGTERM from the parent is swallowed by module-level handlers (e.g.
+		// wordpress-server-manager), so we can't rely on signals.
 		if ( typeof process.send !== 'function' ) {
 			return;
 		}
 		this.ipcMessageListener = ( message ) => {
-			if (
-				message &&
-				typeof message === 'object' &&
-				( message as { type?: string } ).type === 'interrupt'
-			) {
+			if ( ! message || typeof message !== 'object' ) {
+				return;
+			}
+			const { type, toolCallId, decision } = message as {
+				type?: string;
+				toolCallId?: string;
+				decision?: ApprovalDecision;
+			};
+			if ( type === 'interrupt' ) {
 				this.onInterrupt?.();
+			} else if ( type === 'approval' && toolCallId && decision ) {
+				this.onApprovalDecision?.( toolCallId, decision );
 			}
 		};
 		process.on( 'message', this.ipcMessageListener );

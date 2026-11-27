@@ -15,6 +15,8 @@ function createUiSpy() {
 		showAgentQuestion: vi.fn(),
 		renderToolResults: vi.fn(),
 		handleEvent: vi.fn(),
+		holdToolRow: vi.fn(),
+		showApprovalOutcome: vi.fn(),
 		finishReplay: vi.fn(),
 	};
 }
@@ -64,5 +66,38 @@ describe( 'replaySessionHistory', () => {
 		expect( ui.handleEvent ).toHaveBeenCalledTimes( 1 );
 		expect( ui.endAgentTurn ).toHaveBeenCalledTimes( 1 );
 		expect( ui.finishReplay ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'replays each request’s decision line in its place, and an unanswered one as expired', () => {
+		const ui = createUiSpy();
+		const request = ( toolCallId: string ) => ( {
+			toolCallId,
+			toolName: 'site_delete',
+			title: 'Delete site “My Site”?',
+			consequences: [],
+			canAlwaysAllow: false,
+			approvedLabel: 'Site deletion approved',
+			deniedLabel: 'Site deletion denied',
+		} );
+		const custom = ( customType: string, data: unknown ): SessionEntry =>
+			( {
+				type: 'custom',
+				customType,
+				timestamp: '2026-06-01T00:00:00.000Z',
+				data,
+			} ) as SessionEntry;
+
+		replaySessionHistory( ui as unknown as AiChatUI, [
+			custom( 'studio.user_prompt', { source: 'prompt', text: 'Delete my sites' } ),
+			custom( 'studio.approval_request', request( 'denied' ) ),
+			custom( 'studio.approval_decision', { toolCallId: 'denied', decision: 'deny' } ),
+			custom( 'studio.approval_request', request( 'unanswered' ) ),
+		] );
+
+		expect( ui.holdToolRow.mock.calls ).toEqual( [ [ 'denied' ], [ 'unanswered' ] ] );
+		expect( ui.showApprovalOutcome.mock.calls ).toEqual( [
+			[ request( 'denied' ), 'deny' ],
+			[ request( 'unanswered' ), 'expired' ],
+		] );
 	} );
 } );

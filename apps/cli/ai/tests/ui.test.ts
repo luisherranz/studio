@@ -223,6 +223,121 @@ describe( 'AiChatUI interrupt handling', () => {
 	} );
 } );
 
+describe( 'AiChatUI approval requests', () => {
+	const ENTER = '\r';
+	const ESCAPE = '\x1b';
+	const DOWN = '\x1b[B';
+	const deletion = ( site: string ) => ( {
+		toolCallId: `call-${ site }`,
+		toolName: 'site_delete',
+		title: `Delete site “${ site }”?`,
+		consequences: [
+			'This will remove the site from Studio. Its files will stay on your computer.',
+		],
+		canAlwaysAllow: false,
+		approvedLabel: 'Site deletion approved',
+		deniedLabel: 'Site deletion denied',
+	} );
+
+	function createApprovalUi() {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			approvals: NonNullable< AiChatUI[ 'approvals' ] >;
+			onApprovalDecision: AiChatUI[ 'onApprovalDecision' ];
+			handleEvent: ( event: unknown ) => void;
+			handleApprovalKey: ( data: string ) => void;
+			[ key: string ]: unknown;
+		};
+		const messages = new Container();
+		const tui = Object.assign( new Container(), { requestRender: vi.fn() } );
+		Object.assign( ui, {
+			messages,
+			tui,
+			pendingToolCalls: new Map(),
+			renderedToolResultIds: new Set(),
+			approvalQueue: [],
+			approvalContainer: null,
+			approvalChoice: null,
+			currentMarkdown: null,
+			currentResponseText: '',
+			replayMode: true,
+			loaderVisible: false,
+			toolOutputExpanded: false,
+			updateHints: vi.fn(),
+			hideLoader: vi.fn(),
+			showLoader: vi.fn(),
+			hideEditor: vi.fn(),
+			showEditor: vi.fn(),
+			autoSelectSiteFromToolResult: vi.fn(),
+		} );
+		ui.onApprovalDecision = vi.fn();
+		ui.handleEvent( {
+			type: 'message_end',
+			message: {
+				role: 'assistant',
+				content: [ 'One', 'Two' ].map( ( site ) => ( {
+					type: 'toolCall',
+					id: `call-${ site }`,
+					name: 'site_delete',
+					arguments: { nameOrPath: site },
+				} ) ),
+			},
+		} );
+		return {
+			ui,
+			transcript: () => renderedContainerText( messages ),
+			prompt: () => renderedContainerText( tui ),
+		};
+	}
+
+	it( 'asks one request at a time, never approving on an early Enter, and Escape answers No, stop', () => {
+		const { ui, transcript, prompt } = createApprovalUi();
+
+		ui.approvals.requested( deletion( 'One' ) );
+		ui.approvals.requested( deletion( 'Two' ) );
+		ui.handleApprovalKey( ENTER );
+
+		expect( ui.onApprovalDecision ).not.toHaveBeenCalled();
+		expect( prompt() ).toContain( 'Delete site “One”?' );
+		expect( prompt() ).not.toContain( 'Delete site “Two”?' );
+		expect( prompt() ).toContain( 'Yes, go ahead' );
+		expect( prompt() ).toContain( 'No, stop' );
+		expect( prompt() ).not.toContain( 'Always allow' );
+		expect( transcript() ).not.toContain( 'One' );
+
+		ui.handleApprovalKey( ESCAPE );
+		expect( ui.onApprovalDecision ).toHaveBeenCalledWith( 'call-One', 'deny' );
+
+		ui.approvals.settled( 'call-One', 'deny' );
+		expect( prompt() ).toContain( 'Delete site “Two”?' );
+		expect( transcript() ).toContain( '× Site deletion denied' );
+	} );
+
+	it( 'shows an approved call’s row after its decision line, and never a denied call’s', () => {
+		const { ui, transcript } = createApprovalUi();
+		ui.approvals.requested( deletion( 'One' ) );
+		ui.approvals.requested( deletion( 'Two' ) );
+
+		ui.approvals.settled( 'call-One', 'deny' );
+		ui.handleApprovalKey( DOWN );
+		ui.handleApprovalKey( ENTER );
+		ui.approvals.settled( 'call-Two', 'approve' );
+		ui.handleEvent( {
+			type: 'turn_end',
+			toolResults: [ 'One', 'Two' ].map( ( site ) => ( {
+				toolCallId: `call-${ site }`,
+				isError: false,
+				content: [ { type: 'text', text: `Result for ${ site }` } ],
+			} ) ),
+		} );
+
+		expect( ui.onApprovalDecision ).toHaveBeenCalledWith( 'call-Two', 'approve' );
+		const text = transcript();
+		expect( text ).not.toContain( 'One' );
+		expect( text.indexOf( '✓ Site deletion approved' ) ).toBeLessThan( text.indexOf( 'Two' ) );
+		expect( text ).toContain( 'Result for Two' );
+	} );
+} );
+
 describe( 'AiChatUI.handleEvent', () => {
 	beforeEach( () => {
 		vi.clearAllMocks();

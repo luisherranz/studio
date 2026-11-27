@@ -695,6 +695,7 @@ export async function runCommand( options: {
 			session: sm,
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
+			approvals: ui.approvals,
 			onEvent: ( event ) => {
 				ui.handleEvent( event );
 				try {
@@ -722,6 +723,7 @@ export async function runCommand( options: {
 		ui.onInterrupt = () => {
 			void agentQuery.interrupt();
 		};
+		ui.onApprovalDecision = ( toolCallId, decision ) => agentQuery.decide( toolCallId, decision );
 
 		const consumeAgentTurnResult = agentQuery.result.catch( ( error ) => {
 			turnState.status = 'error';

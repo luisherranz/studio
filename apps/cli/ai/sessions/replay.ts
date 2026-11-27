@@ -1,16 +1,28 @@
 // Rehydrate the terminal UI from a session's JSONL on resume. Walks
 // `SessionEntry[]` and dispatches each entry to the live `ui.handleEvent()`
 // path (for assistant messages) or directly to `ui.*` (for Studio's
-// `custom` markers — site selections, progress, agent questions — which
-// don't appear in pi's flat `buildSessionContext()` output).
+// `custom` markers — site selections, progress, agent questions, approval
+// requests and decisions — which don't appear in pi's flat
+// `buildSessionContext()` output).
 
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { AiChatUI } from 'cli/ai/ui';
 import type { ToolResultMessage } from '@earendil-works/pi-ai';
+import type { ApprovalRequest } from '@studio/agent/protocol/approvals';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
 export function replaySessionHistory( ui: AiChatUI, entries: SessionEntry[] ): void {
 	ui.prepareForReplay();
+
+	// A request with no decision was left unanswered when its agent ended.
+	const requests = new Map< string, ApprovalRequest >();
+	const decided = new Set(
+		entries.flatMap( ( entry ) =>
+			isStudioCustomEntryOfType( entry, 'studio.approval_decision' ) && entry.data
+				? [ entry.data.toolCallId ]
+				: []
+		)
+	);
 
 	let isTurnOpen = false;
 	let pendingResults: ToolResultMessage[] = [];
@@ -69,6 +81,26 @@ export function replaySessionHistory( ui: AiChatUI, entries: SessionEntry[] ): v
 
 			if ( isStudioCustomEntryOfType( entry, 'studio.agent_question' ) ) {
 				if ( entry.data ) ui.showAgentQuestion( entry.data.question, entry.data.options );
+				continue;
+			}
+
+			if ( isStudioCustomEntryOfType( entry, 'studio.approval_request' ) ) {
+				const request = entry.data;
+				if ( request ) {
+					requests.set( request.toolCallId, request );
+					ui.holdToolRow( request.toolCallId );
+					if ( ! decided.has( request.toolCallId ) ) {
+						ui.showApprovalOutcome( request, 'expired' );
+					}
+				}
+				continue;
+			}
+
+			if ( isStudioCustomEntryOfType( entry, 'studio.approval_decision' ) ) {
+				const request = entry.data && requests.get( entry.data.toolCallId );
+				if ( request ) {
+					ui.showApprovalOutcome( request, entry.data!.decision );
+				}
 				continue;
 			}
 

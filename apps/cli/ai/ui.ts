@@ -28,6 +28,12 @@ import {
 	CURSOR_MARKER,
 } from '@earendil-works/pi-tui';
 import {
+	getApprovalAnswers,
+	getExpiredApprovalLabel,
+	type ApprovalDecision,
+	type ApprovalRequest,
+} from '@studio/agent/protocol/approvals';
+import {
 	formatErrorMessage,
 	isOutOfCreditsError,
 	isUsageCapError,
@@ -69,7 +75,7 @@ import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSitesRunningStatus, isSiteRunning } from 'cli/lib/site-utils';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
 import type { ToolResultMessage } from '@earendil-works/pi-ai';
-import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
+import type { AskUserQuestion, SiteInfo, TurnApprovals } from '@studio/agent/node';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 const SITE_PICKER_TAB_LOCAL = 'local' as const;
@@ -301,6 +307,12 @@ export class AiChatUI implements AiOutputAdapter {
 		scrollInfo: ( text: string ) => theme.fg( 'muted', text ),
 		noMatch: ( text: string ) => theme.fg( 'muted', text ),
 	};
+	// Approval requests waiting for an answer, oldest first; the first shows as a prompt.
+	private approvalQueue: ApprovalRequest[] = [];
+	private approvalContainer: Container | null = null;
+	// No answer is chosen when the prompt opens, so Enter can't approve at once.
+	private approvalChoice: number | null = null;
+	onApprovalDecision: ( ( toolCallId: string, decision: ApprovalDecision ) => void ) | null = null;
 	private sitePickerVisible = false;
 	private sitePickerContainer: Container | null = null;
 	private sitePickerItems: SiteInfo[] = [];
@@ -471,8 +483,16 @@ export class AiChatUI implements AiOutputAdapter {
 				return { consume: true };
 			}
 			if ( matchesKey( data, 'ctrl+c' ) ) {
+				// Quitting dismisses every request, which counts as "No, stop".
+				for ( const request of [ ...this.approvalQueue ] ) {
+					this.onApprovalDecision?.( request.toolCallId, 'deny' );
+				}
 				this.stop();
 				process.exit( 0 );
+			}
+			if ( this.approvalContainer ) {
+				this.handleApprovalKey( data );
+				return { consume: true };
 			}
 			if ( matchesKey( data, 'escape' ) && this.requestInterrupt() ) {
 				return { consume: true };
@@ -1019,6 +1039,131 @@ export class AiChatUI implements AiOutputAdapter {
 		this.tui.requestRender();
 	}
 
+	// The terminal answers the turn's approval requests, one prompt at a time.
+	get approvals(): TurnApprovals {
+		return {
+			requested: ( request ) => {
+				this.holdToolRow( request.toolCallId );
+				this.approvalQueue.push( request );
+				if ( ! this.approvalContainer ) {
+					this.showApprovalPrompt();
+				}
+			},
+			settled: ( toolCallId, decision ) => {
+				const request = this.approvalQueue.find( ( queued ) => queued.toolCallId === toolCallId );
+				if ( ! request ) {
+					return;
+				}
+				const wasShowing = this.approvalQueue[ 0 ] === request;
+				this.approvalQueue = this.approvalQueue.filter( ( queued ) => queued !== request );
+				if ( wasShowing ) {
+					this.closeApprovalPrompt();
+				}
+				this.showApprovalOutcome( request, decision );
+				if ( this.approvalQueue.length ) {
+					this.showApprovalPrompt();
+				} else if ( wasShowing ) {
+					this.showEditor();
+					this.showLoader( randomThinkingMessage() );
+				}
+			},
+		};
+	}
+
+	// While a call asks for approval, its prompt stands for it: the call's row shows once approved.
+	holdToolRow( toolCallId: string ): void {
+		const pending = this.pendingToolCalls.get( toolCallId );
+		if ( pending ) {
+			this.messages.removeChild( pending.component );
+			this.tui.requestRender();
+		}
+	}
+
+	// The line a decided request leaves; an approved call's row follows it, a denied one's never shows.
+	showApprovalOutcome( request: ApprovalRequest, decision: ApprovalDecision | 'expired' ): void {
+		const approved = decision === 'approve' || decision === 'always';
+		const label = approved
+			? request.approvedLabel
+			: decision === 'deny'
+			? request.deniedLabel
+			: getExpiredApprovalLabel();
+		this.messages.addChild(
+			new Text(
+				'\n ' + theme.fg( approved ? 'success' : 'muted', approved ? '✓' : '×' ) + ' ' + label,
+				0,
+				0
+			)
+		);
+		const pending = this.pendingToolCalls.get( request.toolCallId );
+		if ( approved && pending ) {
+			this.messages.addChild( pending.component );
+		} else if ( ! approved ) {
+			this.pendingToolCalls.delete( request.toolCallId );
+			this.renderedToolResultIds.add( request.toolCallId );
+		}
+		this.tui.requestRender();
+	}
+
+	private showApprovalPrompt(): void {
+		this.hideLoader();
+		this.hideEditor();
+		this.currentMarkdown = null;
+		this.currentResponseText = '';
+		this.approvalChoice = null;
+		this.approvalContainer = new Container();
+		this.tui.addChild( this.approvalContainer );
+		this.renderApprovalPrompt();
+	}
+
+	private closeApprovalPrompt(): void {
+		if ( this.approvalContainer ) {
+			this.tui.removeChild( this.approvalContainer );
+			this.approvalContainer = null;
+			this.tui.requestRender();
+		}
+	}
+
+	private renderApprovalPrompt(): void {
+		const request = this.approvalQueue[ 0 ];
+		if ( ! this.approvalContainer || ! request ) {
+			return;
+		}
+		const answers = getApprovalAnswers( request ).map( ( { label }, index ) =>
+			index === this.approvalChoice ? theme.fg( 'accent', `→ ${ label }` ) : `  ${ label }`
+		);
+		const lines = [
+			'\n' + theme.bold( request.title ),
+			...request.consequences.map( ( sentence ) => theme.fg( 'muted', sentence ) ),
+			'',
+			...answers,
+			'',
+			theme.fg( 'muted', __( '↑↓ choose · enter confirm · esc No, stop' ) ),
+		];
+		this.approvalContainer.clear();
+		this.approvalContainer.addChild( new Text( lines.join( '\n' ), 1, 0 ) );
+		this.tui.requestRender();
+	}
+
+	private handleApprovalKey( data: string ): void {
+		const request = this.approvalQueue[ 0 ];
+		if ( ! request ) {
+			return;
+		}
+		const answers = getApprovalAnswers( request );
+		if ( matchesKey( data, 'escape' ) ) {
+			this.onApprovalDecision?.( request.toolCallId, 'deny' );
+		} else if ( matchesKey( data, 'enter' ) ) {
+			if ( this.approvalChoice !== null ) {
+				this.onApprovalDecision?.( request.toolCallId, answers[ this.approvalChoice ].decision );
+			}
+		} else if ( matchesKey( data, 'up' ) || matchesKey( data, 'down' ) ) {
+			const step = matchesKey( data, 'up' ) ? -1 : 1;
+			const current = this.approvalChoice ?? ( step > 0 ? -1 : answers.length );
+			this.approvalChoice = Math.min( answers.length - 1, Math.max( 0, current + step ) );
+			this.renderApprovalPrompt();
+		}
+	}
+
 	private renderOptionPicker(): void {
 		if ( ! this.optionPickerContainer || ! this.optionPickerSelectList ) {
 			return;
@@ -1416,6 +1561,8 @@ export class AiChatUI implements AiOutputAdapter {
 	 */
 	endAgentTurn(): void {
 		this.hideLoader();
+		this.closeApprovalPrompt();
+		this.approvalQueue = [];
 		this.interruptCallback = null;
 		this._inAgentTurn = false;
 		this.pendingToolCalls.clear();

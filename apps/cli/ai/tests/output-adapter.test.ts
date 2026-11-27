@@ -86,6 +86,47 @@ describe( 'JsonAdapter IPC messaging', () => {
 		expect( listeners ).toHaveLength( 0 );
 	} );
 
+	it( 'relays approval requests and their settlements to the parent, and hands back its decisions', () => {
+		const sent: unknown[] = [];
+		( process as unknown as { send: typeof process.send } ).send = ( ( message: unknown ) =>
+			sent.push( message ) > 0 ) as typeof process.send;
+		const adapter = new JsonAdapter();
+		const onApprovalDecision = vi.fn();
+		adapter.onApprovalDecision = onApprovalDecision;
+		adapter.start();
+		const request = {
+			toolCallId: 'call-1',
+			toolName: 'site_delete',
+			title: 'Delete site “My Site”?',
+			consequences: [ 'This will remove the site from Studio.' ],
+			canAlwaysAllow: false,
+			approvedLabel: 'Site deletion approved',
+			deniedLabel: 'Site deletion denied',
+		};
+
+		adapter.approvals?.requested( request );
+		listeners[ 0 ]( { type: 'approval', toolCallId: 'call-1', decision: 'deny' } );
+		adapter.approvals?.settled( 'call-1', 'deny' );
+
+		expect( onApprovalDecision ).toHaveBeenCalledWith( 'call-1', 'deny' );
+		expect( sent ).toEqual( [
+			{ type: 'approval.requested', timestamp: expect.any( String ), request },
+			{
+				type: 'approval.settled',
+				timestamp: expect.any( String ),
+				toolCallId: 'call-1',
+				decision: 'deny',
+			},
+		] );
+	} );
+
+	it( 'has no one to ask for approval when run from a shell', () => {
+		( process as unknown as { send: typeof process.send } ).send =
+			undefined as unknown as typeof process.send;
+
+		expect( new JsonAdapter().approvals ).toBeUndefined();
+	} );
+
 	it( 'does not install a listener when not running under a parent IPC channel', () => {
 		( process as unknown as { send: typeof process.send } ).send =
 			undefined as unknown as typeof process.send;
