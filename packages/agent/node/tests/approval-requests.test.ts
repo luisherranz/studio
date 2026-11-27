@@ -457,6 +457,7 @@ describe( 'wp_cli', () => {
 			'cron event run --due-now',
 			'plugin delete akismet --url=http://localhost:8881/sub/',
 			'db reset --yes --url=http://localhost:8881/sub/',
+			'plugin uninstall akismet --skip-delete --url=http://localhost:8881/sub/',
 			'option delete blogname --url=http://localhost:8881/sub/',
 		] ) {
 			await run( 'wp_cli', { nameOrPath: 'My Site', command } );
@@ -539,6 +540,11 @@ describe( 'wp_cli', () => {
 				'Erase the database of “My Site”?',
 				'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.',
 				'Every site on the network shares this database, so every site will be erased.',
+			],
+			[
+				'Uninstall the plugin “akismet” on “My Site”?',
+				'Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone.',
+				'The plugin files will stay.',
 			],
 			// …and what the site `--url` picks owns, by its address.
 			[

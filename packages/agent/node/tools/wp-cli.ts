@@ -468,34 +468,57 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 			);
 		case 'plugin delete':
 		case 'plugin uninstall': {
-			const consequence =
-				command === 'plugin uninstall'
-					? __(
-							'The plugin files will be removed, along with any data the plugins delete when they uninstall — this cannot be undone.'
-					  )
-					: __( 'The plugin files will be removed from the site.' );
+			// `plugin uninstall --skip-delete` runs the plugins' uninstall procedures and keeps their files.
+			const keepsFiles = command === 'plugin uninstall' && has( 'skip-delete' );
+			const consequences = keepsFiles
+				? [
+						__(
+							'Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone.'
+						),
+						__( 'The plugin files will stay.' ),
+				  ]
+				: [
+						command === 'plugin uninstall'
+							? __(
+									'The plugin files will be removed, along with any data the plugins delete when they uninstall — this cannot be undone.'
+							  )
+							: __( 'The plugin files will be removed from the site.' ),
+						...sharedFiles,
+				  ];
 			if ( has( 'all' ) ) {
 				return ask(
-					/* translators: %s: site name */
-					sprintf( __( 'Delete every plugin on “%s”?' ), siteName ),
-					consequence,
-					...sharedFiles
+					keepsFiles
+						? /* translators: %s: site name */
+						  sprintf( __( 'Uninstall every plugin on “%s”?' ), siteName )
+						: /* translators: %s: site name */
+						  sprintf( __( 'Delete every plugin on “%s”?' ), siteName ),
+					...consequences
 				);
 			}
 			if ( identified ) {
 				return ask(
-					sprintf(
-						/* translators: 1: quoted plugin names, 2: site name */
-						_n(
-							'Delete the plugin %1$s from “%2$s”?',
-							'Delete the plugins %1$s from “%2$s”?',
-							names.length
-						),
-						quoted( names ),
-						siteName
-					),
-					consequence,
-					...sharedFiles
+					keepsFiles
+						? sprintf(
+								/* translators: 1: quoted plugin names, 2: site name */
+								_n(
+									'Uninstall the plugin %1$s on “%2$s”?',
+									'Uninstall the plugins %1$s on “%2$s”?',
+									names.length
+								),
+								quoted( names ),
+								siteName
+						  )
+						: sprintf(
+								/* translators: 1: quoted plugin names, 2: site name */
+								_n(
+									'Delete the plugin %1$s from “%2$s”?',
+									'Delete the plugins %1$s from “%2$s”?',
+									names.length
+								),
+								quoted( names ),
+								siteName
+						  ),
+					...consequences
 				);
 			}
 			break;
