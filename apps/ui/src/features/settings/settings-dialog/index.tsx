@@ -52,6 +52,7 @@ import {
 	GeneralSettings,
 	InstructionsSettings,
 	KeyboardPanel,
+	PermissionsPanel,
 	SharingPanel,
 	SkillsPanel,
 	UsagePanel,
@@ -109,6 +110,8 @@ function StudioSection( {
 					onManageSite={ hasSite ? () => onNavigate( 'site-instructions' ) : undefined }
 				/>
 			);
+		case 'permissions':
+			return <PermissionsPanel />;
 		case 'keyboard':
 			return <KeyboardPanel />;
 		default:
@@ -177,7 +180,7 @@ export function SettingsDialog() {
 		setShown( settings );
 	}
 	const { site, isPending: sitePending } = useCurrentSiteId( settingsSite );
-	const { localMachine, loopbackSignIn, globalSkills } = connector.capabilities;
+	const { localMachine, loopbackSignIn, globalSkills, agentApprovals } = connector.capabilities;
 	const linkedSection =
 		settings === 'ai' || ( settings === 'mcp' && ! localMachine )
 			? 'providers'
@@ -400,6 +403,7 @@ export function SettingsDialog() {
 		localMachine,
 		loopbackSignIn,
 		globalSkills,
+		agentApprovals,
 	} );
 	const searching = !! query.trim();
 	const open = ( result: SearchResult ) => {
@@ -408,7 +412,13 @@ export function SettingsDialog() {
 			setTarget( result.setting.id ?? result.setting.title );
 		}
 	};
-	const sections = getSections( scope, { signedIn, localMachine, loopbackSignIn, globalSkills } );
+	const sections = getSections( scope, {
+		signedIn,
+		localMachine,
+		loopbackSignIn,
+		globalSkills,
+		agentApprovals,
+	} );
 	const current = sections.find( ( entry ) => entry.id === section ) ?? sections[ 0 ];
 
 	const settingsDialog = (

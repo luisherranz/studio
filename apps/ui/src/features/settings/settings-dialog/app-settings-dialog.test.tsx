@@ -137,6 +137,60 @@ describe( 'WordPress Studio settings', () => {
 		}
 	);
 
+	it( 'lets the user always allow each risky agent action except deleting a site', async () => {
+		const { connector } = await setup( {
+			section: 'permissions',
+			preferences: { alwaysAllowedTools: [ 'site_push' ] },
+		} );
+		const permissions = within( await screen.findByRole( 'group', { name: 'Agent permissions' } ) );
+		expect( screen.getByRole( 'tab', { name: 'Permissions' } ) ).toBeVisible();
+
+		expect(
+			permissions.getByText(
+				'Risky agent actions ask for your approval before running. Deleting a site always asks and cannot be changed here.'
+			)
+		).toBeVisible();
+		expect(
+			permissions
+				.getAllByRole( 'combobox' )
+				.map( ( select ) => [ select.getAttribute( 'aria-label' ), select.textContent ] )
+		).toEqual( [
+			[ 'Delete preview sites', 'Ask' ],
+			[ 'Push sites', 'Always allow' ],
+			[ 'Pull sites', 'Ask' ],
+			[ 'Import backups into sites', 'Ask' ],
+			[ 'Destructive WP-CLI commands', 'Ask' ],
+			[ 'Destructive changes to live WordPress.com sites', 'Ask' ],
+		] );
+
+		await choose( 'Import backups into sites', 'Always allow' );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{ alwaysAllowedTools: [ 'site_push', 'site_import' ] },
+				undefined
+			)
+		);
+	} );
+
+	it( 'shows no Permissions on a Studio whose agent asks for no approval', async () => {
+		await setup( {
+			overrides: {
+				capabilities: {
+					nativeFolderPicker: false,
+					annotatePreview: false,
+					studioLogs: false,
+					loopbackSignIn: false,
+					localMachine: false,
+					globalSkills: false,
+					skillEditing: false,
+					agentApprovals: false,
+				},
+			},
+		} );
+
+		expect( screen.queryByRole( 'tab', { name: 'Permissions' } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'disables interface reset when saved preferences and panel widths match the defaults', async () => {
 		await setup();
 		expect( await screen.findByRole( 'button', { name: 'Reset interface' } ) ).toBeDisabled();
@@ -601,6 +655,7 @@ describe( 'WordPress Studio settings', () => {
 			'Usage',
 			'Skills',
 			'Instructions',
+			'Permissions',
 			'Keyboard',
 		] );
 		const directory = await screen.findByRole( 'textbox', { name: 'Default directory' } );

@@ -10,6 +10,7 @@ import {
 	KeyboardIcon,
 	EarthIcon,
 	PlugIcon,
+	UnlockIcon,
 	UploadIcon,
 	SlidersVerticalIcon,
 	SkillsIcon,
@@ -36,6 +37,7 @@ const STUDIO_SECTIONS = [
 	'usage',
 	'skills',
 	'instructions',
+	'permissions',
 	'keyboard',
 ] as const;
 const SITE_SECTIONS = [ 'site', 'debugging', 'php', 'site-skills', 'site-instructions' ] as const;
@@ -446,6 +448,19 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			],
 		},
 		{
+			id: 'permissions',
+			label: __( 'Permissions' ),
+			icon: UnlockIcon,
+			settings: [
+				setting(
+					'section',
+					__( 'Agent permissions' ),
+					__( 'Choose which risky agent actions ask for your approval.' ),
+					'agent-permissions'
+				),
+			],
+		},
+		{
 			id: 'keyboard',
 			label: __( 'Keyboard' ),
 			icon: KeyboardIcon,
@@ -609,6 +624,8 @@ export interface SectionCapabilities {
 	loopbackSignIn?: boolean;
 	// The host keeps the user's skills for all sites.
 	globalSkills?: boolean;
+	// The host's agent asks for approval before destructive actions.
+	agentApprovals?: boolean;
 }
 
 export function getSections(
@@ -618,14 +635,17 @@ export function getSections(
 		localMachine = true,
 		loopbackSignIn = true,
 		globalSkills = true,
+		agentApprovals = true,
 	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
-	if ( localMachine && loopbackSignIn && globalSkills ) {
+	if ( localMachine && loopbackSignIn && globalSkills && agentApprovals ) {
 		return sections;
 	}
 	const shown = ( id = '' ) =>
-		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) && ( globalSkills || id !== 'skills' );
+		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
+		( globalSkills || id !== 'skills' ) &&
+		( agentApprovals || id !== 'permissions' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {
