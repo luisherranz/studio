@@ -494,11 +494,14 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 					? await resolveRequestBody( host, args.body, args.bodyFile, args.bodyFiles )
 					: undefined;
 				const sitePath = normalizePath( fullPath );
+				// The client sends to the REST API (v1.1) when the namespace it reads is empty or
+				// `rest/v1.x`, whichever way the request spells it, and to that namespace otherwise.
+				const sentNamespace = String( queryParams.apiNamespace ?? '' );
 				const change = findLiveChange(
 					effectiveMethod( method, fullPath, args.query, body ),
 					sitePath,
 					sentParams( fullPath, args.query, body ),
-					! apiNamespace
+					! sentNamespace || sentNamespace.startsWith( 'rest/' )
 				);
 				if ( change ) {
 					// The site the path addresses, which an absolute path names itself.

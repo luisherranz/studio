@@ -279,7 +279,7 @@ describe( 'wpcom_request', () => {
 			] );
 		} );
 
-		it( 'names a plugin change by the field its API reads', async () => {
+		it( 'names a plugin change by the field the API it reaches reads, and never sends it unapproved', async () => {
 			for ( const args of [
 				{
 					method: 'POST',
@@ -292,14 +292,41 @@ describe( 'wpcom_request', () => {
 					body: { active: false, status: 'active' },
 					apiNamespace: '',
 				},
+				// The same v1.1 request, with its namespace spelled out or set in the query.
+				{
+					method: 'POST',
+					path: '/plugins/akismet',
+					body: { active: false },
+					apiNamespace: 'rest/v1.1',
+				},
+				{
+					method: 'POST',
+					path: '/plugins/akismet',
+					body: { active: false },
+					apiNamespace: '',
+					query: { apiNamespace: 'rest/v1.1' },
+				},
+				// A `wp/v2` request whose namespace is set in the query.
+				{
+					method: 'POST',
+					path: '/plugins/akismet/akismet',
+					body: { status: 'inactive' },
+					apiNamespace: '',
+					query: { apiNamespace: 'wp/v2' },
+				},
 			] ) {
 				await send( args );
 			}
 
-			expect( asked.map( ( request ) => request.title ) ).toEqual( [
-				'Deactivate the plugin “akismet” on “123”?',
-				'Deactivate the plugin “akismet” on “123”?',
-			] );
+			expect( asked.map( ( request ) => request.title ) ).toEqual(
+				Array( 5 ).fill( 'Deactivate the plugin “akismet” on “123”?' )
+			);
+			expect( host.wpcom.request ).not.toHaveBeenCalledWith(
+				'POST',
+				expect.anything(),
+				expect.anything(),
+				expect.anything()
+			);
 		} );
 
 		it( 'names the live site, looking it up on WordPress.com when Studio has no record of it', async () => {
