@@ -62,7 +62,7 @@ To use another AI provider instead, type `/connect` and choose one. In the deskt
 - **Share your work:** “Create a preview so I can share this with my client.” “Update the preview with my latest changes.”
 - **Publish your work:** “Publish ‘My Portfolio’ site to examplesite.com.”
 
-The agent can read and write files in your site directory, run WP-CLI commands, take screenshots of your site, and publish changes to a connected site on WordPress.com or to another [hosting provider](https://wordpress.studio/docs/sync/#hosting-providers) such as Spacefast. It asks you to confirm the site before it publishes. After the agent builds a site, it suggests a performance audit and an SEO audit.
+The agent can read and write files in your site directory, run WP-CLI commands, take screenshots of your site, and publish changes to a connected site on WordPress.com or to another [hosting provider](https://wordpress.studio/docs/sync/#hosting-providers) such as Spacefast. Before it publishes, deletes, or overwrites your work, it asks for your approval (see [Approve risky actions](https://wordpress.studio/docs/studio-code/#approve-risky-actions)). After the agent builds a site, it suggests a performance audit and an SEO audit.
 
 To give the agent instructions for every new chat, across all your sites, add them under **Custom instructions** in **Settings → Instructions** in the desktop app. For example: “Always answer in French. My sites are for restaurants.” A site’s own instruction files, such as `AGENTS.md`, are listed on the **Instructions** page of that site’s settings.
 
@@ -129,9 +129,33 @@ If the agent is still replying, a note you send waits in the queue until the rep
 
 <span id="working-with-wordpresscom-sites"></span>One agent handles both your local sites and your WordPress.com sites, so a single chat can, for example, copy a live post into a local site. When the active site is a WordPress.com site, the agent works on the live site and only makes a local copy if you ask.
 
-When a chat for a local site that’s [connected to a WordPress.com site](https://wordpress.studio/docs/sync/) works on the live site, a **Live** chip appears in the chat box. To switch back, click **+** and choose **Work on local site**, or remove the chip. The agent never pulls a live site over a local one without your confirmation.
+When a chat for a local site that’s [connected to a WordPress.com site](https://wordpress.studio/docs/sync/) works on the live site, a **Live** chip appears in the chat box. To switch back, click **+** and choose **Work on local site**, or remove the chip. The agent never pulls a live site over a local one without your approval.
 
 When the agent edits a block theme’s template, template part, or styles that you’ve customized in the WordPress Site Editor, it makes the change in your customized copy too, keeps your other edits, and tells you.
+
+## Approve risky actions
+
+<span id="permissions"></span>The agent asks before it does something you can’t easily undo, and the action runs only once you approve it:
+
+- Deleting a site or a preview site
+- Publishing a site, or pulling a remote site into a local one
+- Importing a backup into a site
+- WP-CLI commands that delete for good, reset or rewrite the database, run PHP code, or that WordPress Studio doesn’t recognize. Building a site and moving posts to the trash don’t ask.
+- On a live WordPress.com site: deleting anything, installing, activating, deactivating, or deleting plugins, and switching the theme. Reads and content edits don’t ask.
+
+In the desktop app, the request appears in the chat in place of the action, with a question such as **Delete site “My Fresh Website”?** and what the action will do. In the terminal, the same question appears as a list. Answer:
+
+- **Yes, go ahead** to run the action.
+- **Always allow** to run it and stop asking for that kind of action, in every chat, in the desktop app and in the terminal. Deleting a site doesn’t offer it.
+- **No, stop** to cancel the action.
+
+Pressing Esc on the request, stopping the reply, quitting `studio code`, or closing the desktop app’s window answers **No, stop**. While a request waits, you can’t type in the chat box. In the terminal, no answer is chosen when the list appears: press ↓ or ↑ to choose one, then Enter.
+
+When the agent deletes a site, the site’s files stay on your computer unless you ask it to move them to the Trash. When you’re logged in to WordPress.com, deleting a site also deletes its preview sites, and the request says how many.
+
+To choose which actions ask, open **Settings → Permissions** in the desktop app and choose **Ask** or **Always allow** for each one, or run `/permissions` in the terminal. Deleting a site always asks.
+
+`studio code --json` has no one to approve a request, so an action that would ask doesn’t run. Actions you always allow still run. Deleting a site never does.
 
 ## Choose a model tier
 
@@ -215,6 +239,7 @@ In the desktop app, type `/` in the chat box to list the commands and skills tha
 | `/logout` | Log out of WordPress.com | Terminal |
 | `/model` | Switch the AI model or tier (shown as **Choose model** in the desktop app) | Terminal and desktop |
 | `/need-for-speed` | Run a performance audit on your site | Terminal and desktop |
+| `/permissions` | Choose which risky actions ask for your approval and which always run. In the desktop app, use **Settings → Permissions** | Terminal |
 | `/preview` | Create or update a preview of the active site on WordPress.com | Terminal |
 | `/provider` | Switch the AI provider, such as WordPress.com, Anthropic, or OpenAI | Terminal |
 | `/publish` | Publish the active site to WordPress.com | Terminal |
