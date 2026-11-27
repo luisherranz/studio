@@ -199,3 +199,61 @@ The failures you saw, startup UI waits and the broad unit run's 16, passed on re
 - **agents-md, scope, present-need, least-machinery, test-value:** the requested fixes concern existing multisite support, the existing preference transports, the supported plugin APIs and the existing design tokens. No new framework or dependency is needed. The new batch and cancellation tests assert useful outcomes. In `approval-requests.test.ts:342–347`, prefer testing which target was protected and whether anything changed over parsing whitespace in the generated PHP.
 
 **Left out:** no separate notification or speculative tool-row preclassification (owner clarifications 1–2); no broader sandbox, file checkpoints, blanket live-content approval, or redesign of MCP approvals. No new exclusions are needed to fix these findings.
+
+## implementer — 2ca29f3cdf5d75fe6e1cece2cca8c840e94c9399
+
+### 1, the lookup reading another site of a multisite network: changed in 2505d5bea
+
+The lookup before a `post delete` without `--force` now carries every option of the command. WP-CLI's global options, `--url` among them, therefore select the same WordPress the command changes. An option `eval` doesn't take fails the lookup, and the command then asks ("Studio can't tell").
+
+Observed on a real network made with `wp core multisite-convert`: the subsite's post 1 was in the trash and the main site's post 1 was published. The lookup returned `[]` without `--url` and `[1]` with it. A headless turn then blocked `post delete 1 --url=<subsite>`, and both posts were unchanged.
+
+### 1, guarding against permanent deletion in the process that runs the command: changed in 79162519b
+
+A `post delete` that runs without a request carries `--exec=WP_CLI::add_wp_hook( "pre_delete_post", function () { return false; } );`. `--exec` runs before WordPress loads, hence WP-CLI's hook function. WordPress reaches that filter only past `wp_delete_post`'s trash branch, so the run can trash posts but never delete one for good. The command stays WP-CLI's own, with its own output.
+
+Observed:
+- `wp post delete 19 20 19` with the hook, where 19 was published and 20 trashed, printed "Trashed post 19." and "Failed deleting post" for 20 and the second 19. Both posts ended in the trash.
+- A headless turn with two calls of `post delete 23` in one message trashed the post with one call; the other failed, and the post stayed in the trash.
+
+I've asked design-doc-producer to drop the design's Risks entry for that moment.
+
+### 1, testing which post was protected rather than the generated PHP: changed in 2505d5bea and 79162519b
+
+The post-deletion tests run over a double of WP-CLI that keeps each site's posts (by `--url`). It trashes a published post, deletes a trashed one for good, and is refused by a `pre_delete_post` hook. The tests assert the posts' states and the requests asked, not the lookup's PHP. Each test fails on the code before its fix:
+- repeated and zero-padded IDs;
+- the subsite;
+- a post trashed between the lookup and the run.
+
+### 2, a failed Settings read writing the cached list: changed in 7e3a2a715
+
+When the stored list can't be read, Settings writes nothing and shows the save error the panel already has. Observed in `studio ui`:
+- Push and Pull started always allowed, and a write outside Settings revoked Pull.
+- With `GET /api/user-preferences` blocked, setting Push to Ask sent no `PATCH`, and the stored list stayed `["site_push"]`.
+- With the read unblocked, the same choice stored `[]`.
+
+A Settings test covers the failed read, and fails on the previous code.
+
+### 2, a per-tool update under the config lock: stands
+
+design-doc-decision-10 chose the whole-list write, and lists the one-tool patch among its Alternatives. Now that a failed read writes nothing, what that alternative would remove is two choices made within the instant between Settings' read and its write.
+
+### 3, a plugin change named by the field its API acts on: changed in 4934d3dc3
+
+A v1.1 request (`apiNamespace: ""`) is judged by `active`, and any other by `status`. Jetpack's v1.1 plugins endpoint acts only on `active` (`default_action`), and WordPress's `wp/v2` plugins controller acts only on `status` (`update_item`). So `active: true, status: 'inactive'` on `wp/v2` now asks "Deactivate the plugin …". A new test covers both APIs and fails on the previous code.
+
+### 4, the card's warning text contrast: changed in 5c5098c3c
+
+The card now declares `--surface: var( --surface-2 )` and paints `var( --surface )`, as the theme README asks of containers. Measured in the running playground, from the rendered colors:
+
+| | light before | light after | dark before | dark after |
+| --- | --- | --- | --- | --- |
+| warning text | 4.07:1 | 4.79:1 | 3.34:1 | 4.81:1 |
+| "Always allow" | 5.32:1 | 6.3:1 | 4.06:1 | 5.18:1 |
+
+### Guardrails on this revision
+
+- oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
+- 625 unit tests pass across the agent tools, the gate, Settings, the session view, and the terminal UI.
+- The Desktop e2e specs `app-settings.test.ts` and `chat.test.ts` pass (4/4).
+- No CLI e2e file runs the `wp_cli` or `wpcom_request` agent tools, so the headless turns above cover them.

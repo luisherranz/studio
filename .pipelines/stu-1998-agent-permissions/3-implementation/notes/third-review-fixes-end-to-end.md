@@ -1,0 +1,92 @@
+# The third review's fixes, end to end (observed 2026-11-27)
+
+Run in this worktree's isolated Studio (`node .pipelines/bin/env.mjs … --agent stu-1998-agent-permissions-implementer`),
+on its site "Approvals Probe" and a throwaway "Multisite Probe", with the scripted model of
+`end-to-end-with-a-scripted-model.md`. No tool was always allowed.
+
+## A multisite network's subsite
+
+"Multisite Probe" was made a network with `wp core multisite-convert`, and `wp site create --slug=sub`
+added `http://localhost:11044/sub/`. Each site has its own post 1; the subsite's was trashed. The lookup
+`wp_cli` runs before a `post delete` without `--force`, run directly with `wp eval`:
+
+```
+main site post 1: publish        subsite post 1: trash
+lookup without --url           →  []
+lookup with --url=…/sub/       →  [1]
+```
+
+So a lookup that drops the command's `--url` judges the main site's post, and lets the command delete the
+subsite's for good unasked.
+
+What WP-CLI does with an option a command doesn't take:
+
+```
+wp post delete 1 --porcelain                →  Error: Parameter errors: unknown --porcelain parameter   (exit 1, post unchanged)
+wp eval 'echo 1;' --defer-term-counting     →  Error: Parameter errors: unknown --defer-term-counting parameter
+wp eval 'echo 1;' --url=…/sub/ --user=admin --skip-plugins --quiet  →  1
+```
+
+## WordPress refusing to delete for good, in the process that runs the command
+
+`--exec` runs before WordPress loads, so the hook goes through WP-CLI's `WP_CLI::add_wp_hook`. Post 19
+published, post 20 already in the trash:
+
+```
+wp post delete 19 20 19 '--exec=WP_CLI::add_wp_hook( "pre_delete_post", function () { return false; } );'
+Success: Trashed post 19.
+Warning: Failed deleting post 20.
+Warning: Failed deleting post 19.
+exit 1;  afterwards 19: trash, 20: trash
+```
+
+## `studio code --json` from a shell
+
+Post 23 published on "Approvals Probe"; on the subsite, post 1 in the trash and post 5 published:
+
+```
+CALL wp_cli {"nameOrPath":"Approvals Probe","command":"post delete 23"}
+CALL wp_cli {"nameOrPath":"Approvals Probe","command":"post delete 23"}
+CALL wp_cli {"nameOrPath":"Multisite Probe","command":"post delete 1 --url=http://localhost:11044/sub/"}
+CALL wp_cli {"nameOrPath":"Multisite Probe","command":"post delete 5 --url=http://localhost:11044/sub/"}
+```
+
+```
+TOOL call_3 wp_cli isError=false ["Not run: this action needs the user’s approval, and no one is here to give it. …"]
+TOOL call_2 wp_cli isError=false ["Success: Trashed post 23.\n"]
+TOOL call_1 wp_cli isError=true  ["Failed to run WP-CLI command: stderr: Warning: Failed deleting post 23.\n\nExit code: 1"]
+TOOL call_4 wp_cli isError=false ["Success: Trashed post 5.\n"]
+turn.completed success
+```
+
+Afterwards post 23 was in the trash; on the subsite, post 1 and post 5 were in the trash; the main site's
+post 1 was still published. The two calls for post 23 in one message both read it as published before
+either ran; the second found it trashed and failed instead of deleting it for good.
+
+## Settings when the stored list can't be read (`studio ui`)
+
+Settings → Permissions open with Push and Pull always allowed. A write outside Settings, through the
+route Settings writes through, set the list to `["site_push"]`, as `/permissions` would. The browser then
+blocked `GET /api/user-preferences`, and Push was set to Ask:
+
+```
+GET  /api/user-preferences   (aborted)
+no PATCH sent
+Settings: "An error occurred while saving settings. Please try again."
+stored afterwards: "alwaysAllowedTools":["site_push"]
+```
+
+Pull stayed revoked. Shown in light and dark: `settings-permissions-read-failed-light-dark.png`. With the
+read unblocked, the same choice sent `PATCH` and stored `[]`, keeping Pull revoked.
+
+## The card's warning text (the `apps/ui` playground's `chat.html`, light and dark side by side)
+
+Contrast against the card, measured from the rendered colors:
+
+| | light before | light after | dark before | dark after |
+| --- | --- | --- | --- | --- |
+| consequences ("… this cannot be undone.") | 4.07:1 | 4.79:1 | 3.34:1 | 4.81:1 |
+| "Always allow" | 5.32:1 | 6.3:1 | 4.06:1 | 5.18:1 |
+| title | 9.63:1 | 9.63:1 | 6.58:1 | 6.58:1 |
+
+After: `approval-card-contrast-light-dark.png`.
