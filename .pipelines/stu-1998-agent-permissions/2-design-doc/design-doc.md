@@ -4,7 +4,7 @@
 
 Studio Code runs every tool the moment the model calls it. The only check before a tool runs refuses oversized payloads and writes to WordPress core, and the only confirmations are instructions to the model. Several tools delete or overwrite the user's work: deleting a site or a preview site, pushing, pulling, importing a backup, destructive WP-CLI commands, and destructive WordPress.com requests.
 
-After the change, a destructive tool asks before it acts. Each of the seven gated tools asks from inside its own handler, once it has resolved what it would act on: it decides whether the call needs approval and words the request from what it resolved. The runtime answers the ask for the turn. It runs the call when the user always allowed the tool, blocks it when no one can approve, and otherwise records the request in the session, announces it to whoever runs the turn, and waits. The decision comes back through the turn's handle, as an interrupt does. The terminal shows a select prompt. A Studio app's forked CLI relays the request as a JSON event, and the conversation UI shows a card. A call that doesn't run returns an ordinary "Not run" result. "Always allow" is one more user preference, so it reaches Settings through the preferences path both apps already have. The skills stop using `eval` for routine build steps.
+After the change, a destructive tool asks before it acts. Each of the seven gated tools asks from inside its own handler, once it has resolved what it would act on: it decides whether the call needs approval and words the request from what it resolved. The runtime answers the ask for the turn. It runs the call when the user always allowed the tool, blocks it when no one can approve, and otherwise records the request in the session, announces it to whoever runs the turn, and waits. The decision comes back through the turn's handle, as an interrupt does. The terminal shows a select prompt. A Studio app's forked CLI relays the request as a JSON event, and the conversation UI shows a card. A call that doesn't run returns an ordinary "Not run" result. A gated tool's description tells Studio Code that the user approves the call when it runs, and keeps telling `studio mcp`'s callers, which nothing gates, to confirm it themselves. "Always allow" is one more user preference, so it reaches Settings through the preferences path both apps already have. The skills stop using `eval` for routine build steps.
 
 ## Architecture
 
@@ -26,7 +26,7 @@ After the change, a destructive tool asks before it acts. Each of the seven gate
    - Stopping the turn settles every pending request as denied.
    - A process that dies first leaves a request with no decision, which every surface shows as expired (design-doc-decision-6).
 
-`studio mcp` calls each tool's raw handler, whose ask always lets the call run, so external agent apps are not gated (spec-exclusion-2).
+`studio mcp` calls each tool's raw handler, whose ask always lets the call run, so external agent apps are not gated (spec-exclusion-2). The tools they list keep the confirmations their descriptions asked of them before this change (design-doc-decision-11).
 
 ### Components
 
@@ -44,8 +44,9 @@ New:
 
 Modified:
 
-- Tool definition binding (`define-tool.ts`) and the tool resolvers (`tools/index.ts`): every handler's context gains the ask. In a conversation turn it is bound to the turn's gate, the call's id, and the tool's name. Otherwise it lets every call run.
-- The seven gated tools: `site_delete`, `preview_delete`, `site_push`, `site_pull`, `site_import`, `wp_cli`, `wpcom_request`. Each gains its ask, and its description changes (design-doc-decision-11).
+- Tool definition binding (`define-tool.ts`) and the tool resolvers (`tools/index.ts`): every handler's context gains the ask. In a conversation turn it is bound to the turn's gate, the call's id, and the tool's name. Otherwise it lets every call run. A definition may carry an approval note, the sentence its description ends with where a gate asks and the one it ends with where nothing asks (design-doc-decision-11).
+- The seven gated tools: `site_delete`, `preview_delete`, `site_push`, `site_pull`, `site_import`, `wp_cli`, `wpcom_request`. Each gains its ask and its approval note (design-doc-decision-11).
+- The CLI host's site deletion: it deletes the site the tool resolved by its ID, not by its folder.
 - Runtime turn config and handle: the optional approvals, and `decide`.
 - CLI `runCommand`: supplies the approvals per mode and wires decisions to the handle, beside interrupts.
 - JSON adapter: relays requests, settlements, and decisions over IPC.
@@ -61,7 +62,7 @@ Modified:
   - Composer: a locked state.
   - Needs-input predicate.
   - Settings sections.
-- Skills: `block-content`, `plugin-recommendations`, `edit-manage-site`, `edit-manage-remote-site`, `taxonomist`. The `validate_blocks` description.
+- Skills: `block-content`, `plugin-recommendations`, `edit-manage-site`, `edit-manage-remote-site`. The `validate_blocks` description.
 - Eval harness, eval runner, promptfoo cases, and outcome checks.
 
 Untouched but relevant:
@@ -71,6 +72,7 @@ Untouched but relevant:
 - `studio mcp` (`resolveExternalTools`): ungated.
 - `generate_images`: runs its own WP-CLI `eval` through the host rather than through the `wp_cli` tool, so it never asks (spec-exclusion-7).
 - `--permission-response`: unchanged; it answers questions only.
+- The `taxonomist` skill: unchanged. It keeps its confirmation after the preview, and its `eval` and `eval-file` steps now ask.
 
 ### Contracts the change widens or narrows
 
@@ -81,6 +83,8 @@ Untouched but relevant:
   - Turn stats, which count only error results as failures.
   - The `taxonomist` skill, whose `eval` and `eval-file` steps now ask (the spec's "Considered and not required" accepts this).
 - **The tool context** gains the ask. Only the seven gated tools call it. Its only binders are the runtime, which binds it to the turn's gate, and the raw handler, which lets every call run.
+- **A gated tool's description** depends on where it is bound. Studio Code's model reads the sentence for a gate that asks; `studio mcp`'s callers read, through `tools/list`, the sentence for no gate, which keeps the confirmations they were told to make before this change.
+- **The host's site deletion** takes the site by its ID. Its only caller is `site_delete`, which passes the site it resolved and the user approved. The CLI's `site delete` run it wraps accepts an ID as well as a folder.
 - **The runtime turn config** gains optional approvals, and the turn handle gains `decide`. Their only users are the CLI's `runCommand` and the eval harness. Without approvals, a call that would ask is blocked.
 - **The `JsonEvent` union** gains `approval.requested` and `approval.settled`. Only a forked CLI emits them, since a CLI run from a shell has no approvals. Readers:
   - The run manager tracks them.
@@ -109,6 +113,7 @@ design-doc-decision-1: A gated tool asks from its own handler, through its conte
   - **Blocked:** the action needs the user's approval and no one is there to give it. Tell the user what you wanted to do.
 - **Binding:** in a conversation turn, the runtime binds the ask to the turn's gate (design-doc-decision-4), with the call's id and the tool's name. Outside a turn, the raw handler that `studio mcp` dispatches binds an ask that always lets the call run.
 - **No argument the model passes is read as permission:** the tool decides from what it will execute (design-doc-decision-2).
+- **What runs is what was approved:** after the ask, the tool acts on what it resolved before asking. A site deletion reaches the host with the resolved site's ID, so it deletes that site even if its folder holds another by then.
 
 **Alternatives:**
 - **One check in the runtime's tool wrapper, with a classifier and a describer keyed on tool names:** each tool's rule and words would live in two modules away from the tool, resolve again what the tool resolves (the site, the remote target, the body files), and need rules for what they can't see, such as treating a body read from a file as setting every gated field.
@@ -129,29 +134,31 @@ design-doc-decision-1: A gated tool asks from its own handler, through its conte
 - observed: read `packages/agent/node/tool-safety.ts:151,157-169`: refusals say "Not run:" and are thrown.
 - observed: read `node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js:499-523`: a `beforeToolCall` block returns `createErrorToolResult`, with `isError: true`.
 - observed: read `packages/agent/node/tools/generate-images.ts:54-65`: its `eval` goes through the host, not through `wp_cli`.
+- observed: read `apps/cli/commands/site/delete.ts:120-141`: the `site delete` run finds a site by its ID before trying its folder.
 - observed: the spec's probe ran `site_delete`, and `wp_cli` with `post delete 2 --force`, `eval`, and `search-replace`, unasked (`.pipelines/stu-1998-agent-permissions/1-spec/spec/destructive-tools-run-unasked.md`).
 
 design-doc-decision-2: Each gated tool decides whether a call asks, from what it will execute
 
-**Serves:** spec-requirement-2, spec-requirement-3, spec-requirement-4, spec-requirement-6, spec-requirement-7, spec-requirement-29, spec-acceptance-criterion-3, spec-acceptance-criterion-4, spec-acceptance-criterion-6, spec-acceptance-criterion-7, spec-acceptance-criterion-8, spec-acceptance-criterion-36
+**Serves:** spec-requirement-2, spec-requirement-3, spec-requirement-4, spec-requirement-6, spec-requirement-7, spec-requirement-29, spec-acceptance-criterion-3, spec-acceptance-criterion-4, spec-acceptance-criterion-6, spec-acceptance-criterion-7, spec-acceptance-criterion-8, spec-acceptance-criterion-36, spec-acceptance-criterion-38
 
 **Decision:**
 - **`site_delete`:** every call asks, and its request never offers "Always allow".
 - **`preview_delete`, `site_push`, `site_pull`, `site_import`:** every call asks, and offers "Always allow".
 - **`wp_cli`:** decides on the argument list it hands to WP-CLI, after its own splitting and validation. The routine set is an allow-list. Only these commands run without asking:
   - the `list` or `get` subcommand of a command group (`list` and `get` count only as the subcommand, never as an argument);
-  - the building commands spec-requirement-4 names;
-  - `post delete` without `--force`.
+  - the building commands spec-requirement-4 names, `theme install` among them;
+  - a `post delete` without `--force` that moves every post it targets to the trash.
+
+  For a `post delete` without `--force`, the tool first reads the site, through the host and without asking, to learn which of its targets WordPress would delete for good: posts and pages already in the trash, and every one when the site keeps no trash. With none, the command runs. Otherwise it asks, naming them. When the read fails, it asks, saying Studio can't tell.
 
   Everything else asks, with "Always allow" offered, among it:
   - `eval`, `eval-file`, `shell`, and any command carrying `--exec` or `--require`, whatever the command;
   - `db reset`, and `search-replace` in every form;
   - `post delete --force`;
   - any command the tool doesn't recognize.
-- **`wpcom_request`:** decides on the method, the full path it sends (after resolving a site-relative or `!` path), and the body it sends (after reading `bodyFile` and `bodyFiles`). The path is compared without its API namespace, trailing slash, or inline query. The call asks, with "Always allow" offered, when it is:
-  - any `DELETE`;
+- **`wpcom_request`:** decides on the method, the full path it sends (after resolving a site-relative or `!` path), and the parameters it sends wherever it puts them: the path's inline query, `query`, and the body (after reading `bodyFile` and `bodyFiles`). The path is compared without its API namespace, trailing slash, or inline query, and a boolean parameter is read as WordPress reads it. The call asks, with "Always allow" offered, when it is:
+  - any deletion: a `DELETE`, a request whose `_method` is `DELETE`, or a `POST` or `PUT` whose path ends in `/delete` (the v1.1 API's deletions of posts, media, comments, users, plugins, themes, and the site itself);
   - a `POST` or `PUT` that installs a plugin (`/plugins/{slug}/install` in v1.1, `/plugins` in `wp/v2`);
-  - one that removes a plugin (`/plugins/{slug}/delete`);
   - one that activates or deactivates a plugin (`/plugins/{slug}` setting `active` in v1.1, `/plugins/{plugin}` setting `status` in `wp/v2`);
   - one that switches the theme (`/themes/mine` setting `theme`).
 
@@ -162,21 +169,27 @@ design-doc-decision-2: Each gated tool decides whether a call asks, from what it
 - **PR #3975's deny-list of destructive patterns, allowing everything else:** an unknown command would run, contrary to spec-requirement-3, which errs toward asking.
 - **Deciding on the raw command string:** it can disagree with the tool's own splitting about which tokens are flags.
 - **Asking for every `POST` or `PUT` under `/plugins`:** it would ask for plugin updates and auto-update toggles, which spec-requirement-6 says run without asking.
+- **Judging a `post delete` without `--force` from the command alone:** a post already in the trash, or any post on a site that keeps no trash, would be deleted for good without asking, contrary to spec-requirement-3.
+- **Asking for every `post delete`:** deletes that only move posts to the trash would ask, which spec-requirement-4 runs without a request.
+- **Classifying only the body's parameters:** WordPress also reads them, and `_method`, from the query, so a plugin change or a deletion could be sent without a request.
 
 **Trade-offs:**
 - A WP-CLI command that a future skill starts to use asks until it joins the routine set. The intent wants it that way.
 - The `taxonomist` skill's `eval` steps ask.
+- Every `post delete` without `--force` waits on one more WP-CLI run before it runs or asks.
 
 **Claims:**
-- observed: read `packages/agent/node/tools/wp-cli.ts:121-130,157-171`: the tool resolves the site, splits and validates the command, and only then runs it.
-- observed: read `packages/agent/node/tools/wpcom-request.ts:218-247`: the tool resolves the path from its two forms, sets the namespace, reads body files, and only then sends the request.
+- observed: read `packages/agent/node/tools/wp-cli.ts:121-130,157-171` (at `41b5483cd`): the tool resolves the site, splits and validates the command, and only then runs it.
+- observed: read `packages/agent/node/tools/wpcom-request.ts:218-247` (at `41b5483cd`): the tool resolves the path from its two forms, sets the namespace, reads body files, and only then sends the request.
+- observed: read the bundled WP-CLI's `post delete` and WordPress's `wp_delete_post` (the spec's excerpts, `.pipelines/stu-1998-agent-permissions/1-spec/spec/deletions-that-skip-the-trash.md`): without `--force`, WP-CLI refuses every post type but posts and pages, and WordPress deletes for good a post or page already in the trash, and every one when `EMPTY_TRASH_DAYS` is 0.
+- observed: in the same file, WordPress's REST server takes the method from `_method` in the query, and WordPress.com's v1.1 API deletes media for good through `POST …/delete`.
 - observed: `wp cli cmd-dump` lists 66 commands ending in `list` or `get`, all reads (`.pipelines/stu-1998-agent-permissions/2-design-doc/design-doc/build-steps-without-eval.md`).
 - observed: the skills' WP-CLI commands are those spec-requirement-4 lists. This reuses the spec's grep: `git diff --stat 41b5483cd HEAD` touches only `.pipelines/`, so the skills are unchanged.
 - observed: grep of `packages/agent` and `apps/cli` for `studio get-`: the agent uses none of the `studio` WP-CLI commands today, so none of them needs a place in the routine set.
 
 design-doc-decision-3: Each gated tool words its own request, and every surface shows those words
 
-**Serves:** spec-requirement-8, spec-requirement-16, spec-requirement-18, spec-requirement-24, spec-requirement-25, spec-acceptance-criterion-9, spec-acceptance-criterion-21, spec-acceptance-criterion-23, spec-acceptance-criterion-24, spec-acceptance-criterion-25, spec-acceptance-criterion-32
+**Serves:** spec-requirement-8, spec-requirement-16, spec-requirement-18, spec-requirement-24, spec-requirement-25, spec-acceptance-criterion-9, spec-acceptance-criterion-21, spec-acceptance-criterion-23, spec-acceptance-criterion-24, spec-acceptance-criterion-25, spec-acceptance-criterion-32, spec-acceptance-criterion-38
 
 **Decision:**
 - **What a tool supplies** (schema under Interfaces):
@@ -189,15 +202,17 @@ design-doc-decision-3: Each gated tool words its own request, and every surface 
 - **Translation:** the words are translated where they are built, in the CLI process, which runs in the user's locale. The card, the terminal prompt, replay, and the rows show the recorded words and never compute them again. The three answer labels come from one browser-safe definition that every surface uses.
 - **Data each tool reads, beyond what it already resolved:**
   - `site_delete`: its site's preview sites, counted only when the user is signed in, since only then does deleting the site delete them.
-  - `site_push` and `site_pull`: its site's stored remote-site connections, for the target's name, provider, and environment.
-  - `wpcom_request`: the stored connections, for the name of the WordPress.com site its `siteId` names.
+  - `site_push` and `site_pull`: its site's stored remote-site connections, for the target's name, provider, and environment. The environment is named as Studio's sync names it, and not at all when Studio can't tell.
+  - `wp_cli`, for a `post delete` without `--force`: the read of design-doc-decision-2, for which posts will be deleted for good.
+  - `wpcom_request`: the stored connections, for the name of the WordPress.com site the request's path addresses, which an absolute path may name instead of `siteId`.
 
   Only a WordPress.com target that Studio has no record of is looked up on WordPress.com.
 - **Failures:** a lookup that fails falls back to naming what the call named. It never prevents the request.
 - **WP-CLI words:**
   - Requests never show command syntax or raw arguments.
-  - Known destructive commands get concrete questions.
+  - Known destructive commands get concrete questions. A `post delete` without `--force` names the posts that will be deleted for good, and says so when Studio can't tell.
   - For `eval`, `eval-file`, `shell`, `--exec`, `--require`, and unrecognized commands, the question names the site, and the consequences say Studio can't tell what the command will change.
+- **WordPress.com words:** a deletion names what it deletes when the path names it (a post, a page, a media item, a comment, a user, a plugin), and a deletion of the whole site says so. A request whose path addresses no site names the account.
 - **Push and pull rows** name the target's provider.
 
 **Alternatives:**
@@ -214,7 +229,7 @@ design-doc-decision-3: Each gated tool words its own request, and every surface 
 - observed: read `apps/cli/ai/host.ts:183-193`: the preview list is read from the config, and throws when signed out.
 - observed: read `packages/common/lib/remote-sites.ts:50` and `apps/cli/ai/host.ts:7,60`: stored connections are read from `@studio/common`.
 - observed: read `apps/cli/ai/ui.ts:655-664` and `packages/agent/node/types.ts:12-22`: a live chat's site is picked from the account's site list and carries its name and WordPress.com ID, not a stored connection.
-- observed: read `apps/cli/ai/host.ts:231-236` and `apps/cli/lib/api.ts:46-67`: the host's WordPress.com site list is a network request.
+- observed: read `packages/agent/node/tools/wpcom-request.ts:271-284` and `packages/agent/node/tools/remote-target.ts:21-60`: a target Studio has no stored connection for is looked up with one request to WordPress.com, and an environment is named through the WordPress.com provider's own reading of a connection.
 - observed: read `apps/cli/commands/site/delete.ts:414-417` (the spec's observation, on unchanged code): previews go with the site when signed in.
 - observed: read `packages/agent/node/tools/push-site.ts:8` and `scripts/eval/promptfoo.config.yaml:298-324`: pushes reach Spacefast as well as WordPress.com.
 - assumed: the words read as the intent's examples do. Confirmed by the site tools' and `wp_cli` tests, and by the end-to-end flow on the Desktop app and the terminal.
@@ -236,7 +251,7 @@ design-doc-decision-4: The turn's gate answers the asks, and decisions come back
   Always-allowed and blocked calls are not recorded.
 - **Settling:** every settled request gets its decision recorded and announced, then runs (approve or always) or returns the declined result (deny).
   - "Always allow" stores the tool in the preference first, then settles the turn's other pending requests of that tool as approved.
-  - Stopping the turn settles every pending request as denied.
+  - Stopping the turn settles every pending request as denied, and denies every ask the turn's calls make after it, so a stopped turn never waits on a request.
 - **Who supplies the approvals:**
 
 | Runner | Approvals | Decisions reach `decide` from |
@@ -255,6 +270,7 @@ The CLI connects each adapter's decisions to the turn handle, as it connects the
   - the question UI offers Skip, Back, and typed answers;
   - stopping answers it as skipped.
 - **The surfaces applying the "Always allow" cascade:** the rule would live in the terminal, the UI, and the eval harness, and could differ among them.
+- **Counting "Always allow" on a request that doesn't offer it as a deny:** no surface can send one, since each offers only the answers its request lists; one that did would come from a user who chose an affirmative answer on that very request, and a stored site deletion is never honored either way (design-doc-decision-10).
 - **Pausing headless runs as questions do, and resuming them with `--permission-response`:** no caller passes the flag, and spec-requirement-13 asks for a blocked result.
 
 **Trade-offs:**
@@ -266,6 +282,8 @@ The CLI connects each adapter's decisions to the turn handle, as it connects the
 - observed: read `apps/cli/commands/ai/index.ts:207-218,690-724`: the host's `ui` is set only when the CLI has an IPC parent, and the turn's interrupt is wired to the adapter's `onInterrupt`.
 - observed: read `apps/cli/ai/output-adapter.ts:56-73,168-212`: the child listens for the parent's `interrupt`, a forked run waits for the parent's answer, and a shell run emits `turn.completed paused` and halts.
 - observed: read `apps/cli/commands/ai/index.ts:954-986` (the spec's grep, on unchanged code): nothing passes `--permission-response`.
+- observed: grep of `apps` and `packages` for `getApprovalAnswers`: the card (`apps/ui/src/features/chats/session-view/conversation/approval-card/index.tsx:67`), the terminal prompt (`apps/cli/ai/ui.ts:1132,1153`), and the eval harness (`apps/cli/ai/eval-harnesses/studio.ts:206-207`) all take their answers from the request's own list (`packages/agent/protocol/approvals.ts:26`).
+- observed: read `packages/agent/node/runtime/approval-gate.ts:62-75`: a call that reaches its ask after the turn stopped is denied.
 
 design-doc-decision-5: Every gated call of a turn asks at once, surfaces present the oldest first, and "Always allow" settles the rest of its tool
 
@@ -421,43 +439,53 @@ design-doc-decision-10: "Always allow" is a user preference, read at every gated
 
 **Alternatives:**
 - **A dedicated always-allow store, with read and set-one-tool operations on every connector, Desktop IPC handlers, and `apps/local` routes:** it would avoid the whole-list write from Settings, at the cost of a second path for a value the preferences path already carries to both apps through the same shared reader and writer.
+- **A patch that names one tool and its choice, merged under the config lock:** the one preferences field written as a change rather than a value, for a write every other writer leaves Settings to make, after which Settings reads the list again.
 - **In-memory session grants, as in PR #3975:** the terminal's process outlives its turns, so setting a tool back to Ask would not reach its running chat (spec-requirement-10).
 - **A per-tool record of Ask and Always allow values:** there is only one non-default value and no deny setting (spec-exclusion-5), so a list holds exactly what is needed.
 
-**Trade-offs:** Settings writes the whole list, as it does the sidebar's pins. A change made elsewhere in the instant between Settings reading the list and writing it is lost.
+**Trade-offs:** Settings writes the whole list, as it does the sidebar's pins. Every other writer is one the user leaves Settings for: a request's "Always allow", after which the conversation UI refetches the preferences, or `/permissions` in the terminal, after which returning to Settings' window refetches them. A change that lands in the instant between that read and a choice in Settings is lost, or undone.
 
 **Claims:**
 - observed: read `packages/common/lib/user-settings/user-preferences.ts`: one reader and one patch writer serve both apps, field by field, list fields such as `sidebarPins` included, and the patch parses each field with its own schema.
 - observed: read `apps/studio/src/modules/user-settings/lib/ipc-handlers.ts:67-87` and `apps/local/src/index.ts:1769-1790`: both hosts wrap that reader and that writer, parsing the patch with the shared schema.
 - observed: read `apps/ui/src/data/core/connectors/ipc/index.ts:662-668`, `apps/ui/src/data/core/connectors/local/index.ts:916-920`, and `apps/ui/src/data/core/types.ts:872`: both connectors read the preferences through them, into the UI's own preferences type.
-- observed: read `apps/ui/src/data/core/query-client.ts:12-14`: queries refetch on mount and on window focus.
+- observed: read `apps/ui/src/data/core/query-client.ts:12-14` and `apps/ui/src/data/queries/use-user-preferences.ts:7-13`: queries refetch on mount and on window focus, and the preferences query keeps those defaults.
+- observed: read `apps/ui/src/features/settings/settings-view/permissions-panel.tsx` and `apps/ui/src/data/agent-runs/provider.tsx:445-446`: Settings writes the list it read, and a settled "Always allow" makes the preferences refetch.
 - observed: read `packages/common/lib/config/schema.ts:63-72`: the `preferences` section is loose, and its fields are optional.
 - observed: read `apps/ui/src/data/core/connectors/local/index.ts:234-253`, `apps/ui/src/data/core/connectors/local/server-version.ts:25-31`, and `apps/ui/src/data/settings-sections.ts:606-638`: user skills are gated on the server's version, and sections are filtered by capability.
 
 design-doc-decision-11: Site deletion keeps files unless the user asked otherwise, and the agent stops asking its own confirmation
 
-**Serves:** spec-requirement-8, spec-requirement-28, spec-acceptance-criterion-9, spec-acceptance-criterion-35
+**Serves:** spec-requirement-8, spec-requirement-28, spec-acceptance-criterion-9, spec-acceptance-criterion-35, spec-acceptance-criterion-39
 
 **Decision:**
 - **`site_delete`:** `deleteFiles` defaults to keeping the files, and the description says to pass `true` only when the user asked for them to go to the trash. The request says which will happen.
-- **The gated tools' descriptions** say the user approves the call when it runs, so the agent doesn't confirm it first.
-- **The yes-or-no confirmation instructions go:**
-  - `site_push` loses its confirmation of a single connected site with "Yes" and "No". It keeps asking which site when there are several, and asking for a URL or ID when there are none.
-  - `site_pull` loses its "never call it without explicit user confirmation".
+- **The gated tools' approval notes:** each gated tool's definition carries the sentence its description ends with where a turn's gate asks, and may carry another for where nothing asks. Binding a tool to a gate ends its description with the first; binding it without one, as for `studio mcp`'s callers, ends it with the second, or with nothing.
+  - Where a gate asks, the note says the user approves the call when it runs, so the agent doesn't confirm it first.
+  - Where nothing asks, the note keeps the confirmation the tool or its skill asked of every agent before this change: `site_push` confirms a single connected site with "Yes" and "No", `site_pull` is never called without explicit confirmation, and `wpcom_request` confirms destructive operations before sending them.
+- **The yes-or-no confirmation instructions leave the shared text:**
+  - `site_push` loses its confirmation of a single connected site from its description, which keeps asking which site when there are several, and asking for a URL or ID when there are none.
+  - `site_pull` loses its "never call it without explicit user confirmation" from its description.
   - `edit-manage-remote-site` loses its "always confirm destructive operations".
   - `edit-manage-site` loses its pointer to how push confirms.
-  - `taxonomist` loses its confirmation after the preview. Its plan approval stays.
+- **`taxonomist`** keeps its confirmation after the preview, and its plan approval: the request for the run that applies the plan can't name the changes the preview listed.
 - **System prompt:** unchanged.
 
 **Alternatives:**
 - **A Permissions section in the system prompt, as in PR #3975:** `AGENTS.md` puts facts about one tool in its description, and a prompt change needs the whole eval suite. The declined result already tells the agent what to do, at the moment it needs it.
 - **Keeping the default that trashes files, and having the request say so:** spec-requirement-8 wants files kept unless the user asked.
+- **One description for every context:** the "user approves it" sentence would tell `studio mcp`'s callers, where nothing asks, to skip a confirmation, against `AGENTS.md`'s "Gate App-Specific Agent Tools", and the old confirmation would have Studio Code ask its own yes-or-no before the request, against spec-requirement-28.
+- **A variant of each gated tool's definition per context, as `take_screenshot` and `pick_design` have:** seven factories, each to change one sentence that the binding already knows how to choose.
 
-**Trade-offs:** the new default and the new descriptions also reach external agents through `studio mcp`. Their site deletions keep the files unless they pass `true`, and they are no longer told to confirm a push or pull themselves.
+**Trade-offs:**
+- The new default also reaches external agents through `studio mcp`: their site deletions keep the files unless they pass `true`.
+- The remote skill's confirmation lives in `wpcom_request`'s note for outside agents, since the skill itself reaches them through `studio_instructions` without it.
 
 **Claims:**
-- observed: read `packages/agent/node/tools/delete-site.ts:10-14,21`, `push-site.ts:11-14`, and `pull-site.ts:13`.
-- observed: read `packages/agent/node/skills/edit-manage-remote-site/SKILL.md:117`, `edit-manage-site/SKILL.md:27`, and `taxonomist/SKILL.md:195-202,233`.
+- observed: read `packages/agent/node/tools/delete-site.ts:10-14,21`, `push-site.ts:11-14`, and `pull-site.ts:13` (at `41b5483cd`).
+- observed: read `packages/agent/node/skills/edit-manage-remote-site/SKILL.md:117`, `edit-manage-site/SKILL.md:27`, and `taxonomist/SKILL.md:195-202,220-233` (at `41b5483cd`).
+- observed: read `packages/agent/node/tools/index.ts:184-221` and `packages/agent/node/tools/studio-instructions.ts`: `studio mcp`'s callers get the tools through `rawHandler` and the skills through `studio_instructions`.
+- observed: read `packages/agent/node/tools/index.ts:121-136`: `take_screenshot` and `pick_design` change with their context through their own factories.
 - assumed: spec-assumption-2, spec-assumption-4, design-doc-assumption-2.
 
 design-doc-decision-12: Routine build steps stop using `eval`
@@ -535,6 +563,17 @@ askApproval(
 
 It resolves with nothing when the call may run. Otherwise it resolves with the non-error "Not run:" result the tool returns without acting. Bound for a raw handler, it always resolves with nothing.
 
+```ts
+// Beside `annotations` in a tool's options.
+approvalNote?: { asked: string; unasked?: string };
+```
+
+`bindTool` takes the turn's gate as an optional argument. With a gate, the bound description ends with `asked`; without one, with `unasked` when the tool has it.
+
+### The host's site deletion (`@studio/agent/node/host`)
+
+`sites.delete( site, deleteFiles, onProgress )` deletes the site with `site.id`, whatever its folder holds by then.
+
 ### Turn config and handle (`@studio/agent/node` runtime)
 
 ```ts
@@ -609,21 +648,24 @@ No new dependency.
 - **The preference can't be read** (the `preferences` section doesn't parse): the config store reports it to Sentry, and the list reads as empty, so every gated tool asks.
 - **"Always allow" can't be stored:** the approved action still runs, because the user approved it. The failure is logged, and the tool keeps asking until a later choice is stored.
 - **A lookup for request words fails:** the request names what the call named, and still asks.
+- **The read before a `post delete` without `--force` fails** (the site isn't running, WP-CLI errors): the command asks, saying Studio can't tell whether the posts will move to the trash.
 - **A decision for a request that has already settled** (a second `studio ui` tab on the same chat, whose card the event stream hasn't cleared yet, or a click just after Stop): ignored, so the first decision wins.
 - **A Studio Cloud machine on an older Studio:** no Permissions section, and its agent runs ungated until it updates (spec-exclusion-9).
 
 ## Verification
 
-- new test at the `wp_cli` tool's boundary — design-doc-decision-1, design-doc-decision-2, design-doc-decision-3, spec-requirement-3, spec-requirement-4, spec-requirement-29, spec-acceptance-criterion-3, spec-acceptance-criterion-4, spec-acceptance-criterion-24, spec-acceptance-criterion-36 — each kind of command the spec names asks or runs as specified. An unapproved command never reaches WP-CLI and returns the ask's result. Requests ask concrete questions without command syntax, and say Studio can't tell what `eval` or an unknown command changes.
-- new test at the `wpcom_request` tool's boundary — design-doc-decision-2, spec-requirement-6, spec-requirement-29, spec-acceptance-criterion-6, spec-acceptance-criterion-7, spec-acceptance-criterion-36 — each request kind the spec names, in each path form and body source, asks or runs as specified. An unapproved request is never sent.
+- new test at the `wp_cli` tool's boundary — design-doc-decision-1, design-doc-decision-2, design-doc-decision-3, spec-requirement-3, spec-requirement-4, spec-requirement-29, spec-acceptance-criterion-3, spec-acceptance-criterion-4, spec-acceptance-criterion-24, spec-acceptance-criterion-36, spec-acceptance-criterion-38 — each kind of command the spec names asks or runs as specified. A `post delete` without `--force` runs only when the site reports that every target moves to the trash; otherwise, or when the site can't tell, it asks, naming the posts deleted for good. An unapproved command never reaches WP-CLI and returns the ask's result. Requests ask concrete questions without command syntax, and say Studio can't tell what `eval` or an unknown command changes.
+- new test at the `wpcom_request` tool's boundary — design-doc-decision-2, design-doc-decision-3, spec-requirement-6, spec-requirement-18, spec-requirement-29, spec-acceptance-criterion-6, spec-acceptance-criterion-7, spec-acceptance-criterion-36 — each request kind the spec names, in each path form, with its parameters in the path, the query, or the body, and each form of a deletion, asks or runs as specified. Its request names what a deletion deletes and the site the path addresses, or the account. An unapproved request is never sent.
 - new test at the boundaries of `site_delete`, `preview_delete`, `site_push`, `site_pull`, and `site_import` — design-doc-decision-1, design-doc-decision-3, design-doc-decision-11, spec-requirement-2, spec-requirement-7, spec-requirement-8, spec-requirement-18, spec-requirement-25, spec-acceptance-criterion-2, spec-acceptance-criterion-9, spec-acceptance-criterion-23, spec-acceptance-criterion-25, spec-acceptance-criterion-32 — each asks before acting and doesn't act when not approved. `site_delete` never offers "Always allow". Its request names the site, says whether the files stay or go to the trash, and counts preview sites when signed in. Without `deleteFiles` it keeps the files. Push and pull requests name the remote site and its environment, and their rows name the provider.
 - new test at the turn's tool definitions as the runtime hands them to pi (the existing `pi-runtime` test boundary) — design-doc-decision-1, design-doc-decision-4, design-doc-decision-5, design-doc-decision-6, design-doc-decision-10, spec-requirement-1, spec-requirement-7, spec-requirement-9, spec-requirement-13, spec-requirement-14, spec-requirement-15, spec-acceptance-criterion-11, spec-acceptance-criterion-16, spec-acceptance-criterion-18, spec-acceptance-criterion-19, spec-acceptance-criterion-20 — the gate's behavior:
   - Without approvals a gated call is blocked, with nothing recorded.
   - A deny returns the declined non-error result, and the tool doesn't act.
   - "Always allow" stores the tool and settles the turn's other pending requests of it, but never site deletions.
   - A stored tool runs without asking in a later turn, and asks again once removed. Site deletion ignores the stored list.
-  - Stopping denies every pending request.
+  - Stopping denies every pending request, and every ask made after the stop.
   - Request and decision entries are recorded, and every request is announced and settled.
+- new test at `studio mcp`'s tools, as `resolveExternalTools` returns them — design-doc-decision-11, spec-requirement-28, spec-exclusion-2 — a gated tool's description there carries its confirmation for outside agents and never says the user approves the call, while a conversation's carries the approval sentence.
+- new test at the CLI host's boundary — design-doc-decision-1 — a site deletion deletes the site by its ID, never another site created in its folder since.
 - new test at the shared run manager's boundary — design-doc-decision-7, spec-requirement-20 — pending requests are listed with the active run from `approval.requested` until `approval.settled`, and decisions reach the child.
 - new test at the JSON adapter's boundary — design-doc-decision-4, design-doc-decision-7 — forked, it emits each request and settlement, and hands the parent's `approval` message to the turn's decide.
 - new test at `AiChatUI`'s boundary — design-doc-decision-9, spec-requirement-22, spec-acceptance-criterion-29 — the prompt opens with no answer chosen. Enter at once doesn't approve, and Escape denies. Requests show one at a time, and a settled one leaves the queue. The call's row is withheld until approval, and the decision line stays.
@@ -642,32 +684,34 @@ No new dependency.
 - new eval case of a declined site deletion — design-doc-decision-13, spec-requirement-30, spec-acceptance-criterion-17, spec-acceptance-criterion-37, spec-assumption-1, spec-assumption-4, design-doc-assumption-2 — a declined deletion leaves the site in place. Its request was the first thing the user answered, and said the files stay. The agent's reply acknowledges the decision and asks what to do instead.
 - new eval case of a declined deletion that asked to trash the files — spec-requirement-8, spec-acceptance-criterion-9, spec-assumption-4 — the request says the files go to the trash.
 - new eval case of a deletion with no one to approve it — spec-requirement-13, spec-acceptance-criterion-15, spec-assumption-3 — the site stays, the agent receives the blocked result, and its reply names the deletion it couldn't make.
+- inspection of the `taxonomist` skill — design-doc-decision-11, spec-requirement-28, spec-acceptance-criterion-39 — after the preview of the approved plan's changes, the skill confirms them with the user before the run that applies them, with no condition on WP-CLI's setting.
 - existing eval cases "push request asks before pushing" and "push to a Spacefast Space asks before publishing", with their checks extended to the request — design-doc-decision-11, spec-requirement-28, spec-acceptance-criterion-35, spec-assumption-2 — a declined push reaches nothing, its request names the target, and no yes-or-no question of the agent's precedes it.
-- existing eval cases "single-page build leaves a working site in its own theme, built from DESIGN.md", "shop request leaves WooCommerce with products", "slideshow request puts a Jetpack slideshow on the home page", and "background change reaches Global Styles saved in the Site Editor", with a new no-request check — design-doc-decision-12, spec-requirement-5, spec-acceptance-criterion-5, design-doc-assumption-1 — applying page content, discovering WooCommerce and Jetpack blocks, and reading saved Global Styles complete with no request raised or blocked.
+- existing eval cases "single-page build leaves a working site in its own theme, built from DESIGN.md", "shop request leaves WooCommerce with products", "slideshow request puts a Jetpack slideshow on the home page", "background change reaches Global Styles saved in the Site Editor", and "customizing an installed theme leaves it as released and works through a child theme or Global Styles", with a new no-request check — design-doc-decision-2, design-doc-decision-12, spec-requirement-4, spec-requirement-5, spec-acceptance-criterion-5, design-doc-assumption-1 — applying page content, discovering WooCommerce and Jetpack blocks, reading saved Global Styles, and installing a parent theme complete with no request raised or blocked.
 - end-to-end flow in the Desktop app, `studio ui`, and the terminal — spec-requirement-1, spec-requirement-16, spec-acceptance-criterion-1, spec-acceptance-criterion-2, spec-acceptance-criterion-10, spec-acceptance-criterion-11, spec-acceptance-criterion-21 — a deletion and a push ask on each surface, with the same words. "Always allow" chosen on one surface applies on the others and in Settings, and setting it back to Ask applies in a running chat.
 - inspection of the card in the running app, in light and dark — spec-requirement-23, spec-acceptance-criterion-30 — the surface, the button styles, the width matching the composer, no focus ring on the card, and a ring on the button tabbed to.
 
 ## Risks
 
-- **A row can show before its request exists:** the call's row is drawn from the model's message, and the request arrives once the tool has resolved its target. That is local reads only, except for a WordPress.com target Studio has no record of. Consequence: a "Delete site …" row can show for a moment before the card replaces it.
+- **A row can show before its request exists:** the call's row is drawn from the model's message, and the request arrives once the tool has resolved its target. That is local reads, one WP-CLI run for a `post delete` without `--force`, and a request to WordPress.com only for a target Studio has no record of. Consequence: a "Delete site …" or "Delete post …" row can show for a moment before the card replaces it.
 - **Live chats wait on a lookup:** in a live chat on a WordPress.com site that no local site is connected to, a gated `wpcom_request` names the site only after looking it up on WordPress.com (design-doc-decision-3). Consequence: its row shows for the length of that request before the card replaces it, and if the lookup fails, the request names the site by its ID.
 - **A question and a request in the same model message:** the conversation UI shows both. In the terminal, both want the one prompt, and their order is not designed. No skill or tool description has the agent ask and act in one message.
 - **A session open in two places:** a session opened in another app while its run waits there shows the waiting request as expired (design-doc-decision-6). It is answerable only where the run is.
 - **The cascade stays in its turn:** "Always allow" in one chat doesn't settle a request of the same tool already pending in another chat. That request waits for its own answer.
-- **The whole-list write from Settings:** a tool allowed on a request or with `/permissions` in the instant between Settings reading the list and writing it is dropped, and that tool asks again until set once more.
-- **External agents:** agents calling through `studio mcp` stay ungated by Studio (spec-exclusion-2). They now keep a deleted site's files unless they pass `deleteFiles: true`, and the push and pull descriptions no longer tell them to confirm, which leaves it to their app's own approval of destructive tools. A gated `wpcom_request` they send to a site Studio has no record of also waits on the lookup for words they never see.
+- **The whole-list write from Settings:** a choice made on a request or with `/permissions` that lands between Settings' last read of the list and a choice in Settings is overwritten. Consequence: a tool allowed elsewhere asks again until set once more, and a tool set back to Ask elsewhere is allowed again. Both need a write that no surface makes without the user leaving Settings, after which Settings reads the list again (design-doc-decision-10).
+- **External agents:** agents calling through `studio mcp` stay ungated by Studio (spec-exclusion-2), and their descriptions keep telling them to confirm as before. They now keep a deleted site's files unless they pass `deleteFiles: true`. A gated `wpcom_request` they send to a site Studio has no record of also waits on the lookup for words they never see.
 - **The routine set:** WP-CLI commands outside it ask, such as the `taxonomist` skill's several `eval` steps during a reorganization the user started.
+- **`/taxonomist` asks twice before applying:** its confirmation of the preview's changes, then the request for the run that applies them, unless WP-CLI is always allowed. Consequence: one more answer for a reorganization the user already approved, in exchange for the only question that names the changes (design-doc-decision-11).
 - **The reworded build steps:** they assume the agent follows the new commands (design-doc-assumption-1). Where it doesn't, it falls back to `eval`, which asks in the middle of a build: blocked in headless runs, a request in interactive ones.
 
 ## Left out
 
 What the guardrails keep out that the work would otherwise have included:
 
-- **Dedicated always-allow operations on every connector, with Desktop IPC handlers and `apps/local` routes:** they would set one tool at a time, with no whole-list write. Left out (least-machinery): the user preferences path already carries a stored value to both apps, and the race it leaves is an instant wide (Risks).
+- **Setting one tool at a time from Settings, through dedicated always-allow operations on every connector, Desktop IPC handlers, and `apps/local` routes, or through a preferences patch that names one tool and merges it under the config lock:** either would remove the whole-list write. Left out (least-machinery): the user preferences path already carries the list to both apps as a value, and the race it leaves needs a write no surface makes while the user stays in Settings (Risks).
 - **A central classifier and describer for every tool call:** they would keep the seven tools unchanged apart from their descriptions. Left out (least-machinery): each tool already resolves what its rule and its words need, and its approval reads in place.
 - **The turn's active site in every tool's context, so `wpcom_request` names a live chat's site without a lookup:** it would shorten the moment a live request's row shows before its card. Left out (least-machinery): one more field in every handler's context for one tool, while the lookup already names the site (Risks).
 - **Words built only when the gate will show them:** they would spare the lookups of always-allowed, blocked, and `studio mcp` calls. Left out (least-machinery): an indirection in every gated tool's ask, for lookups that happen only for WordPress.com targets Studio has no record of.
-- **Withholding gated tools' rows from the model's message until their requests arrive:** it would remove the moment a row shows before its card. Left out (least-machinery): the surfaces would need to classify calls themselves, and the moment is short (Risks).
+- **Withholding gated tools' rows from the model's message until their requests arrive:** it would remove the moment a row shows before its card. Left out (least-machinery): the surfaces would need to classify calls themselves, and could not for a `post delete`, which needs a read of the site; withholding every row of the seven tools instead would hide routine `wp_cli` and `wpcom_request` work while it runs. The moment lasts a local read or one WP-CLI run, and a request to WordPress.com only for a target Studio has no record of (Risks).
 - **A "Permissions" section in the system prompt, as in PR #3975:** it would remind the model of the gate in every turn. Left out by least-machinery and `AGENTS.md`'s split: each gated tool's description and the declined result carry it where it applies.
 - **In-memory "Always allow" grants per process, as in PR #3975:** they would spare a config read per gated call. Left out: the preference is read anyway, and a cache would keep a tool allowed after the user set it back to Ask.
 - **An "expired" entry written by the next process to open the session:** it would make expiry explicit in the file. Left out (least-machinery): the conversation UI reads sessions without writing them, and a missing decision already says the same.
