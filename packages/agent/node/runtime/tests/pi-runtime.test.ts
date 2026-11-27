@@ -677,6 +677,57 @@ describe( 'pi runtime', () => {
 			expect( await readAlwaysAllowedTools() ).toEqual( [] );
 		} );
 
+		describe( 'deleting a whole WordPress.com site', () => {
+			const deleteLiveSite: Call = [
+				'wpcom_request',
+				{ siteId: 123, method: 'POST', path: '/delete', apiNamespace: '' },
+			];
+			const deactivatePlugin: Call = [
+				'wpcom_request',
+				{
+					siteId: 123,
+					method: 'POST',
+					path: '/plugins/akismet',
+					body: { active: false },
+					apiNamespace: '',
+				},
+			];
+			const sent = ( path: string ) =>
+				vi.mocked( host.wpcom.request ).mock.calls.filter( ( call ) => call[ 1 ] === path );
+
+			it( 'asks even when the user always allows live site changes', async () => {
+				await setToolAlwaysAllowed( 'wpcom_request', true );
+
+				const { results } = await runCalls( [ deleteLiveSite ] );
+
+				expect( text( results[ 0 ] ) ).toMatch( /^Not run: .*no one is here to give it/ );
+				expect( sent( '/sites/123/delete' ) ).toEqual( [] );
+			} );
+
+			it( 'keeps asking when the user always allows another live change pending beside it', async () => {
+				const announced: ApprovalRequest[] = [];
+				const { settled } = await runCalls(
+					[ deactivatePlugin, deleteLiveSite ],
+					( request, turn ) => {
+						announced.push( request );
+						if ( announced.length === 2 ) {
+							const plugin = announced.find( ( { canAlwaysAllow } ) => canAlwaysAllow )!;
+							const site = announced.find( ( { canAlwaysAllow } ) => ! canAlwaysAllow )!;
+							turn.decide( plugin.toolCallId, 'always' );
+							setTimeout( () => turn.decide( site.toolCallId, 'deny' ), 10 );
+						}
+					}
+				);
+
+				expect( settled ).toEqual( [
+					[ 'call-0', 'always' ],
+					[ 'call-1', 'deny' ],
+				] );
+				expect( sent( '/sites/123/plugins/akismet' ) ).toHaveLength( 1 );
+				expect( sent( '/sites/123/delete' ) ).toEqual( [] );
+			} );
+		} );
+
 		it( 'runs a tool the user always allows without asking, until they set it back to ask', async () => {
 			const push: Call = [ 'site_push', { nameOrPath: 'My Site', remoteSite: 'wpcom:111' } ];
 			await setToolAlwaysAllowed( 'site_push', true );

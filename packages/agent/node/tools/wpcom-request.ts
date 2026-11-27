@@ -304,10 +304,11 @@ function describeDeletedObject( object: DeletedObject, site: string ): string {
 
 // `site` is the name of the site the request addresses, or undefined when it addresses none.
 function describeLiveChange( change: LiveChange, site: string | undefined ): ApprovalAsk {
+	// Deleting a whole site always asks, as deleting a local one does.
 	const request = ( title: string, consequence: string ): ApprovalAsk => ( {
 		title,
 		consequences: [ consequence ],
-		canAlwaysAllow: true,
+		canAlwaysAllow: change.kind !== 'delete-site',
 		approvedLabel: __( 'Live site change approved' ),
 		deniedLabel: __( 'Live site change denied' ),
 	} );

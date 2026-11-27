@@ -99,9 +99,15 @@ export function createApprovalGate( session: SessionManager, approvals?: TurnApp
 			return;
 		}
 		const { toolName } = waiting.request;
+		// A request that doesn't offer "Always allow", such as deleting a whole site, keeps waiting.
 		const others = [ ...pending.values() ]
 			.map( ( { request } ) => request )
-			.filter( ( request ) => request.toolName === toolName && request.toolCallId !== toolCallId );
+			.filter(
+				( request ) =>
+					request.toolName === toolName &&
+					request.toolCallId !== toolCallId &&
+					request.canAlwaysAllow
+			);
 		// Stored before the requests settle, so whoever reads the preference on
 		// `settled` finds it. The user approved the action, so it runs even if
 		// storing fails.

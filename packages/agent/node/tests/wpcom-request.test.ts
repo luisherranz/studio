@@ -245,6 +245,9 @@ describe( 'wpcom_request', () => {
 				'Delete the WordPress.com site “123”?',
 				'Delete from your WordPress.com account?',
 			] );
+			expect( asked.filter( ( request ) => ! request.canAlwaysAllow ) ).toEqual( [
+				expect.objectContaining( { title: 'Delete the WordPress.com site “123”?' } ),
+			] );
 		} );
 
 		it( 'names the live site, looking it up on WordPress.com when Studio has no record of it', async () => {
