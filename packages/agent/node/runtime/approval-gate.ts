@@ -74,7 +74,7 @@ export function createApprovalGate( session: SessionManager, approvals?: TurnApp
 		}
 		if ( allowed ) {
 			await storing.get( request.toolName );
-			return undefined;
+			return stopped ? notRun( DECLINED ) : undefined;
 		}
 		if ( ! approvals ) {
 			return notRun( BLOCKED );

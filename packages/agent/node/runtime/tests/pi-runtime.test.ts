@@ -25,6 +25,8 @@ const mocks = vi.hoisted( () => ( {
 	onPrompt: null as ( ( session: FakeSession ) => Promise< void > ) | null,
 	studioRoot: '/tmp/studio-ai-pi-runtime',
 	configRoot: '/tmp/studio-ai-pi-runtime-config',
+	// Holds "Always allow" back from being stored while it is set.
+	holdStore: null as Promise< void > | null,
 } ) );
 
 vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
@@ -51,6 +53,19 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 
 const host = createFakeHost( mocks.studioRoot );
 const agent = createAgent( { host } );
+
+vi.mock( '@studio/common/lib/user-settings/user-preferences', async ( importOriginal ) => {
+	const actual =
+		await importOriginal< typeof import('@studio/common/lib/user-settings/user-preferences') >();
+	return {
+		...actual,
+		readAlwaysAllowedTools: vi.fn( actual.readAlwaysAllowedTools ),
+		setToolAlwaysAllowed: async ( ...args: Parameters< typeof actual.setToolAlwaysAllowed > ) => {
+			await mocks.holdStore;
+			return actual.setToolAlwaysAllowed( ...args );
+		},
+	};
+} );
 
 vi.mock( '@studio/common/lib/well-known-paths', async ( importOriginal ) => {
 	const actual = await importOriginal< typeof import('@studio/common/lib/well-known-paths') >();
@@ -709,6 +724,47 @@ describe( 'pi runtime', () => {
 			expect( requested ).toEqual( [] );
 			expect( host.sites.delete ).not.toHaveBeenCalled();
 			expect( text( results[ 0 ] ) ).toMatch( /^Not run: the user declined/ );
+		} );
+
+		it( 'denies a call waiting for “Always allow” to be stored when the turn stops', async () => {
+			let release: () => void = () => {};
+			mocks.holdStore = new Promise( ( resolve ) => ( release = resolve ) );
+			let firstAsked: () => void = () => {};
+			const asked = new Promise< void >( ( resolve ) => ( firstAsked = resolve ) );
+			let results: Array< { content: Array< { text: string } > } > = [];
+			mocks.onPrompt = async ( fake ) => {
+				const tool = ( ( fake.options.customTools ?? [] ) as unknown as RuntimeTool[] ).find(
+					( candidate ) => candidate.name === 'preview_delete'
+				)!;
+				const first = tool.execute( 'call-0', { host: 'a.wp.build' } );
+				await asked;
+				turn.decide( 'call-0', 'always' );
+				const second = tool.execute( 'call-1', { host: 'b.wp.build' } );
+				// Once the second call has read the preference, it waits on the choice being stored.
+				await vi.waitFor( () =>
+					expect( vi.mocked( readAlwaysAllowedTools ).mock.results ).toHaveLength( 2 )
+				);
+				await vi.mocked( readAlwaysAllowedTools ).mock.results[ 1 ].value;
+				await Promise.resolve();
+				await turn.interrupt();
+				release();
+				results = await Promise.all( [ first, second ] );
+			};
+			const turn: StudioAgentTurnHandle = agent.runTurn( {
+				prompt: 'go',
+				ai: await connect( 'fast' ),
+				session: newSession(),
+				onEvent: () => {},
+				approvals: { requested: () => firstAsked(), settled: () => {} },
+			} );
+			await turn.result;
+			mocks.holdStore = null;
+
+			expect( host.previews.delete ).not.toHaveBeenCalled();
+			expect( results.map( text ) ).toEqual( [
+				expect.stringMatching( /^Not run: the user declined/ ),
+				expect.stringMatching( /^Not run: the user declined/ ),
+			] );
 		} );
 
 		it( 'denies every pending request when the turn stops', async () => {
