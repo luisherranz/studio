@@ -257,19 +257,16 @@ function trashedPostIds( args: string[] ): string[] | undefined {
 }
 
 /**
- * The posts among `ids` that `post delete` without `--force` deletes for good instead of moving
- * them to the trash, as `wp_delete_post` decides: posts and pages already in the trash, and every
- * one when the site keeps no trash (`EMPTY_TRASH_DAYS` is 0). Other post types are left alone.
- * Null when Studio can't tell.
+ * The posts among `ids`, decimal post IDs, that `post delete` without `--force` deletes for good
+ * instead of moving them to the trash, as `wp_delete_post` decides: posts and pages already in the
+ * trash, and every one when the site keeps no trash (`EMPTY_TRASH_DAYS` is 0). Other post types
+ * are left alone. Null when Studio can't tell.
  */
 async function findPermanentDeletes(
 	host: StudioAgentHost,
 	site: HostSite,
 	ids: string[]
 ): Promise< string[] | null > {
-	if ( ! ids.length || ! ids.every( ( id ) => /^\d+$/.test( id ) ) ) {
-		return null;
-	}
 	const php = `echo wp_json_encode( array_values( array_filter( [ ${ ids.join(
 		', '
 	) } ], function ( $id ) { $post = get_post( $id ); return $post && in_array( $post->post_type, [ 'post', 'page' ], true ) && ( 'trash' === $post->post_status || ! EMPTY_TRASH_DAYS ); } ) ) );`;
@@ -281,6 +278,30 @@ async function findPermanentDeletes(
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * The approval request of a `post delete` without `--force`, or none when it moves every post it
+ * targets to the trash. WordPress reads each ID as a decimal number (`010` is post 10), and a post
+ * the command names twice is deleted for good the second time.
+ */
+async function postDeletionRequest(
+	host: StudioAgentHost,
+	site: HostSite,
+	args: string[]
+): Promise< ApprovalAsk | undefined > {
+	const ids = args.every( ( id ) => /^\d+$/.test( id ) )
+		? args.map( ( id ) => String( Number( id ) ) )
+		: [];
+	const targets = [ ...new Set( ids ) ];
+	const found = targets.length ? await findPermanentDeletes( host, site, targets ) : null;
+	if ( ! found ) {
+		return describePostDeletion( targets.length ? targets : args, site, null );
+	}
+	const permanent = targets.filter(
+		( id ) => found.includes( id ) || ids.indexOf( id ) !== ids.lastIndexOf( id )
+	);
+	return permanent.length ? describePostDeletion( targets, site, permanent ) : undefined;
 }
 
 // The approval request of a `post delete` without `--force` that doesn't only move posts to the trash.
@@ -616,9 +637,7 @@ export const runWpCliTool = defineTool(
 			const postIds = trashedPostIds( wpCliArgs );
 			let request: ApprovalAsk | undefined;
 			if ( postIds ) {
-				const permanent = await findPermanentDeletes( context.host, site, postIds );
-				request =
-					permanent?.length === 0 ? undefined : describePostDeletion( postIds, site, permanent );
+				request = await postDeletionRequest( context.host, site, postIds );
 			} else if ( ! isRoutineCommand( wpCliArgs ) ) {
 				request = describeCommand( wpCliArgs, site );
 			}

@@ -324,6 +324,40 @@ describe( 'wp_cli', () => {
 		] );
 	} );
 
+	it( 'asks before deleting a post it names twice, which the second time deletes for good, and reads IDs as WordPress does', async () => {
+		vi.mocked( host.sites.wpCli ).mockImplementation( async ( _site, args ) => ( {
+			exitCode: 0,
+			stdout: args[ 0 ] === 'eval' ? '[]' : 'Success: Trashed post 8.',
+			stderr: '',
+		} ) );
+
+		await run( 'wp_cli', { nameOrPath: 'My Site', command: 'post delete 5 6 5' } );
+		await run( 'wp_cli', { nameOrPath: 'My Site', command: 'post delete 08 8' } );
+		await run( 'wp_cli', { nameOrPath: 'My Site', command: 'post delete 010' } );
+
+		const calls = vi.mocked( host.sites.wpCli ).mock.calls.map( ( [ , args ] ) => args );
+		expect( calls.filter( ( args ) => args[ 0 ] === 'post' ) ).toEqual( [
+			[ 'post', 'delete', '010' ],
+		] );
+		// The site is asked about each post once, by the number WordPress reads.
+		expect(
+			calls
+				.filter( ( args ) => args[ 0 ] === 'eval' )
+				.map( ( args ) => args[ 1 ].match( /\[ ([^\]]*) \]/ )![ 1 ] )
+		).toEqual( [ '5, 6', '8', '10' ] );
+		expect( asked.map( ( { title, consequences } ) => [ title, ...consequences ] ) ).toEqual( [
+			[
+				'Delete post IDs 5, 6 on “My Site”?',
+				'Post ID 5 will be permanently deleted, not moved to the trash — this cannot be undone.',
+				'The other posts will move to the trash.',
+			],
+			[
+				'Delete post ID 8 on “My Site”?',
+				'The post will be permanently deleted, not moved to the trash — this cannot be undone.',
+			],
+		] );
+	} );
+
 	it( 'words requests as concrete questions, never as command syntax', async () => {
 		for ( const command of [
 			'post delete 2 --force',
