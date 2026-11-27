@@ -1,0 +1,4 @@
+Read-only route comparison: installed wpcom + wpcom-xhr-request, no token, intercept before network I/O.
+empty tool namespace, no client option: GET /rest/v1.1/sites/123/posts
+explicit rest/v1.1: GET /rest/v1.1/sites/123/posts
+wp/v2: GET /wp/v2/sites/123/posts

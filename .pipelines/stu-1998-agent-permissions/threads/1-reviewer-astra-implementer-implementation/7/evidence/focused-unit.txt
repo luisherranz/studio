@@ -1,0 +1,7 @@
+ ✓ |agent| node/tests/wpcom-request.test.ts > wpcom_request > approval > names a plugin change by the field its API reads 2ms
+ ✓ |agent| node/tests/approval-requests.test.ts > wp_cli > post delete without --force, on posts kept by a WP-CLI double > judges the posts of the multisite site the command addresses 11ms
+ ✓ |agent| node/tests/approval-requests.test.ts > wp_cli > post delete without --force, on posts kept by a WP-CLI double > never deletes for good a post trashed between its lookup and its run 3ms
+stderr | src/features/settings/settings-dialog/app-settings-dialog.test.tsx > WordPress Studio settings > writes no Permissions change when it can’t read the stored list, and says so
+ ✓ |ui| src/features/settings/settings-dialog/app-settings-dialog.test.tsx > WordPress Studio settings > writes no Permissions change when it can’t read the stored list, and says so 454ms
+ Test Files  3 passed (3)
+      Tests  154 passed (154)

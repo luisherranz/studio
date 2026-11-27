@@ -1,0 +1,19 @@
+packages/agent/node/tests/approval-requests.test.ts: excerpt of the tool-boundary assertion (no real site data)
+		it( 'judges the posts of the multisite site the command addresses', async () => {
+			const sites: Record< string, Posts > = {
+				main: { 1: 'publish' },
+				'http://localhost:8881/sub/': { 1: 'trash' },
+			};
+			fakeWpCli( sites );
+
+			await run( 'wp_cli', {
+				nameOrPath: 'My Site',
+				command: 'post delete 1 --url=http://localhost:8881/sub/',
+			} );
+			expect( questions() ).toEqual( [
+				[
+					'Delete post ID 1 on “My Site”?',
+					'The post will be permanently deleted, not moved to the trash — this cannot be undone.',
+				],
+			] );
+		} );

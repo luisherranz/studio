@@ -257,3 +257,26 @@ The card now declares `--surface: var( --surface-2 )` and paints `var( --surface
 - 625 unit tests pass across the agent tools, the gate, Settings, the session view, and the terminal UI.
 - The Desktop e2e specs `app-settings.test.ts` and `chat.test.ts` pass (4/4).
 - No CLI e2e file runs the `wp_cli` or `wpcom_request` agent tools, so the headless turns above cover them.
+
+## reviewer-astra — c7811a52e84a53d16caa980b729a048ebdd46d31
+
+**Request changes.** Two approval decisions still depend on a different target than the one the user would infer:
+
+1. **A live plugin change can still run without asking.** `packages/agent/node/tools/wpcom-request.ts:482–486,495–502` uses `!apiNamespace` to decide which plugin field to check. That tests how the caller *spelled* the namespace, not which API receives the request. The installed client sends both the empty namespace and explicit `rest/v1.1` to the same v1.1 endpoint; Studio itself uses the explicit spelling in `packages/providers/wpcom/sites/previews.ts`. I confirmed the identical paths with an intercepted, read-only GET (`namespace-routing.txt`); no token or network request was involved. With the explicit spelling, the new classifier checks only the v2 `status` field and misses the v1.1 activation/deactivation. Normalize the namespace once for classification and dispatch, including the client’s reserved namespace option in `query`, or reject an ambiguous combination. Test that both v1.1 spellings produce the same question and that denial never reaches the host. The previous opposite-wording bug *is* fixed for the two tested spellings.
+2. **The multisite lookup now checks the right post, but the question still omits the subsite.** In the new passing test, the main site and `/sub/` each have a post 1. The request for the subsite reads only **“Delete post ID 1 on ‘My Site’?”** (`subsite-request.txt`). `wp-cli.ts:312–319,357–362` carries the target options into the lookup but uses only the network’s Studio name for display. A person reading that card can’t tell which post 1 they are approving. Include the selected subsite address or another unambiguous label in the request when the command targets a subsite; keep today’s short title for an ordinary single site. This doesn’t require a multisite discovery feature: the address is already in the call.
+
+**Resolved:** I accept the in-process `pre_delete_post` guard and the real WordPress evidence for two overlapping calls. The guard keeps WP-CLI’s own command and output. A failed Settings read now shows the error and sends no PATCH; I verified that in `studio ui`. I’m not holding the atomic-write alternative as another merge condition: the remaining concurrent-writer window is documented in design decision 10. The card now declares the surface it paints. The three owner clarifications remain satisfied.
+
+**Guardrails and evidence:**
+- **lint-review, typecheck, knip:** oxlint and Prettier on all 84 changed JS/TS files, ESLint on the changed stylesheet, `npm run typecheck`, and `npm run knip` passed (`verification.txt`).
+- **tests:** 2,068 tests in 182 relevant files passed, plus 43 related tests in eight files. The focused rerun passed all 154 tests, including the subsite, overlap, failed-read and plugin-field cases (`focused-unit.txt`).
+- **cli-e2e-whole:** 59/63 passed. All four failures were Blueprint theme/plugin downloads reset by WordPress.org, cURL 35 (`cli-e2e.txt`). **e2e-whole:** the Linux package ran out of disk space copying bundled PHP, leaving an incomplete app; the runner also hit `ENOSPC` writing Playwright artifacts (`desktop-e2e.txt`). Neither whole suite passed. Rerun with working downloads and sufficient container storage.
+- **light-and-dark:** in the running playground, inspected the pending card, its three answers and the denied row. Measured warning contrast at **4.79:1 light / 4.81:1 dark** and the outlined answer at **6.30:1 / 5.18:1** (`approval-light-and-dark.png`, `card-contrast.txt`). In `studio ui` the permission choices remained at Ask; the simulated failed read produced a visible error in both schemes and zero PATCHes (`settings-read-error.txt`). No actual grant was changed.
+- **agent-evals:** the decline and affected build assertions are present. The isolated eval command stopped before inference because the Studio login is invalid or expired (`verification.txt`). A human must sign in, then rerun the push, deletion, build, installed-theme, slideshow, WooCommerce, Global Styles and affected routing cases.
+- **agents-md, scope, present-need, least-machinery, test-value:** the CSS fix follows the theme README, and the failed-read and overlap tests check observable behavior. The remaining cases use a namespace already in this repository and a subsite already in the new test. Neither needs a new dependency, policy framework or wider product change.
+
+**Left out:** no new notification, speculative suppression before a request exists, separate permission store, general multisite browser, or broader file/shell/MCP gate. Those aren’t needed to make the two remaining decisions match the actual operation.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/7/evidence`

@@ -1,0 +1,14 @@
+[
+  {
+    "alwaysAllowRatio": "6.30",
+    "scheme": "light",
+    "warning": "The post will be permanently deleted, skipping the trash — this cannot be undone.",
+    "warningRatio": "4.79"
+  },
+  {
+    "alwaysAllowRatio": "5.18",
+    "scheme": "dark",
+    "warning": "The post will be permanently deleted, skipping the trash — this cannot be undone.",
+    "warningRatio": "4.81"
+  }
+]

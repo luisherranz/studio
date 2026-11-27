@@ -1,0 +1,6 @@
+[e2e] sync: 7 files changed
+[e2e] package: done in 137 s
+Running 26 tests using 2 workers
+Error: Could not read package.json in /work/apps/studio/out/Studio-linux-arm64/resources: ENOENT: no such file or directory, open '/work/apps/studio/out/Studio-linux-arm64/resources/app/package.json'. If that file exists and is valid, we may not handle this Electron layout on Linux yet - please submit a bug report or pull request!
+Error: ENOSPC: no space left on device, mkdir '/work/test-results/.playwright-artifacts-16'
+✖ Finalizing package [FAILED: ENOSPC: no space left on device, copyfile '/tmp/electron-packager/tmp-QrstG7/resources/php-bin/8.4.28-studio-1/php' -> '/work/apps/studio/out/Studio-linux-arm64/resources/php-bin/8.4.28-studio-1/php']

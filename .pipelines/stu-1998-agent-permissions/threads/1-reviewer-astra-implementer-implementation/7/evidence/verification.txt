@@ -1,0 +1,19 @@
+Changed JS/TS: 84 files. CSS: one stylesheet. Exit status: 0.
+oxlint: pass
+Checking formatting...
+All matched files use Prettier code style!
+eslint: pass
+
+> typecheck
+> npm run typecheck --workspaces --if-present && tsc -p scripts/tsconfig.json --noEmit
+
+> knip
+> knip
+
+
+ Test Files  182 passed (182)
+      Tests  2068 passed (2068)
+
+[env] `studio auth status` finds the owner's login from <Studio login file> invalid or expired. Owner: run `studio auth login` in your own Studio (or log in from the Studio app), then run the evals again. Agents cannot log in themselves: `open` is shimmed for them.
+ Test Files  8 passed (8)
+      Tests  43 passed (43)

@@ -1,0 +1,43 @@
+{
+  "error": "An error occurred while saving settings. Please try again.",
+  "network": {
+    "patches": 0,
+    "reads": 1
+  },
+  "rows": [
+    [
+      "Delete preview sites",
+      "Ask"
+    ],
+    [
+      "Push sites",
+      "Ask"
+    ],
+    [
+      "Pull sites",
+      "Ask"
+    ],
+    [
+      "Import backups into sites",
+      "Ask"
+    ],
+    [
+      "Destructive WP-CLI commands",
+      "Ask"
+    ],
+    [
+      "Destructive changes to live WordPress.com sites",
+      "Ask"
+    ]
+  ],
+  "scheme": "light"
+}
+✓ Done
+{
+  "error": "An error occurred while saving settings. Please try again.",
+  "network": {
+    "patches": 0,
+    "reads": 1
+  },
+  "scheme": "dark"
+}
