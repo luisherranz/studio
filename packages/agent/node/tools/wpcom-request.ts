@@ -210,6 +210,37 @@ function sentParams(
 	return { ...Object.fromEntries( new URLSearchParams( inline ) ), ...query, ...body };
 }
 
+/**
+ * The method WordPress runs a request with: the `_method` of its query, which WordPress reads before
+ * routing, or else the request's own. A `_method` WordPress would ignore or couldn't run, or two that
+ * disagree, is refused, so Studio never judges a request by a method other than the one it runs.
+ */
+function effectiveMethod(
+	method: string,
+	fullPath: string,
+	query: Record< string, unknown > | undefined,
+	body: Record< string, unknown > | undefined
+): string {
+	if ( body && '_method' in body ) {
+		throw new Error( 'Send `_method` in the query, where WordPress reads it, not in the body.' );
+	}
+	const inline = fullPath.includes( '?' ) ? fullPath.slice( fullPath.indexOf( '?' ) + 1 ) : '';
+	const overrides = new Set(
+		[
+			...new URLSearchParams( inline ).getAll( '_method' ),
+			...( query && '_method' in query ? [ String( query._method ) ] : [] ),
+		].map( ( value ) => value.toUpperCase() )
+	);
+	if ( overrides.size > 1 ) {
+		throw new Error( 'The request sets `_method` to different methods: send one.' );
+	}
+	const [ override ] = overrides;
+	if ( override && ! [ 'GET', 'POST', 'PUT', 'PATCH', 'DELETE' ].includes( override ) ) {
+		throw new Error( `\`_method\` must be GET, POST, PUT, PATCH, or DELETE, not "${ override }".` );
+	}
+	return override ?? method;
+}
+
 // The path a request sends, without its API namespace, inline query, or trailing slash.
 const normalizePath = ( fullPath: string ) =>
 	fullPath
@@ -218,17 +249,17 @@ const normalizePath = ( fullPath: string ) =>
 		.replace( /\/+$/, '' );
 
 /**
- * The change a request makes, when it asks for approval: any deletion, whether sent as `DELETE`,
- * as `_method=DELETE`, or as the v1.1 API's `POST …/delete`, and a `POST` or `PUT` that installs,
- * activates, deactivates, or removes a plugin, or switches the theme, in the v1.1 or the `wp/v2` API.
+ * The change a request makes, when it asks for approval: any deletion, whether run as `DELETE` or
+ * sent as the v1.1 API's `POST …/delete`, and a write that installs, activates, deactivates, or
+ * removes a plugin, or switches the theme, in the v1.1 or the `wp/v2` API. `method` is the one
+ * WordPress runs (`effectiveMethod`).
  */
 function findLiveChange(
 	method: string,
 	sitePath: string,
 	params: Record< string, unknown >
 ): LiveChange | undefined {
-	const override = typeof params._method === 'string' ? params._method.toUpperCase() : undefined;
-	const deletes = method === 'DELETE' || override === 'DELETE' || /(^|\/)delete$/.test( sitePath );
+	const deletes = method === 'DELETE' || /(^|\/)delete$/.test( sitePath );
 	const [ , resource, rest ] = sitePath.match( /^\/sites\/[^/]+\/([^/]+)(?:\/(.+))?$/ ) ?? [];
 	if ( resource === 'plugins' && deletes ) {
 		return { kind: 'remove', plugin: pluginName( rest?.replace( /(^|\/)delete$/, '' ) ) };
@@ -237,11 +268,12 @@ function findLiveChange(
 		if ( resource === 'delete' && ! rest ) {
 			return { kind: 'delete-site' };
 		}
+		// Only the object's own route deletes it: `/posts/12/revisions/34` deletes a revision.
 		const type = DELETED_OBJECT_TYPES[ resource ?? '' ];
-		const id = rest?.split( '/' )[ 0 ];
+		const id = rest?.match( /^([^/]+?)(?:\/delete)?$/ )?.[ 1 ];
 		return { kind: 'delete', object: type && id && id !== 'delete' ? { type, id } : undefined };
 	}
-	if ( method !== 'POST' && method !== 'PUT' ) {
+	if ( method !== 'POST' && method !== 'PUT' && method !== 'PATCH' ) {
 		return undefined;
 	}
 	if ( resource === 'themes' ) {
@@ -461,7 +493,11 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 					? await resolveRequestBody( host, args.body, args.bodyFile, args.bodyFiles )
 					: undefined;
 				const sitePath = normalizePath( fullPath );
-				const change = findLiveChange( method, sitePath, sentParams( fullPath, args.query, body ) );
+				const change = findLiveChange(
+					effectiveMethod( method, fullPath, args.query, body ),
+					sitePath,
+					sentParams( fullPath, args.query, body )
+				);
 				if ( change ) {
 					// The site the path addresses, which an absolute path names itself.
 					const site = sitePath.match( /^\/sites\/([^/]+)/ )?.[ 1 ];

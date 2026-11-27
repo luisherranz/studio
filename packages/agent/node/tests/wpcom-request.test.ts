@@ -163,6 +163,15 @@ describe( 'wpcom_request', () => {
 				{ method: 'POST', path: '/plugins/akismet/akismet?status=inactive' },
 			],
 			[
+				'a plugin deactivation sent as `_method=PATCH` (wp/v2)',
+				{
+					method: 'POST',
+					path: '/plugins/akismet/akismet',
+					query: { _method: 'PATCH' },
+					body: { status: 'inactive' },
+				},
+			],
+			[
 				'a theme switch',
 				{
 					method: 'POST',
@@ -217,6 +226,24 @@ describe( 'wpcom_request', () => {
 			expect( host.wpcom.request ).toHaveBeenCalledTimes( 1 );
 		} );
 
+		it.each( [
+			[
+				'a `_method` in the body, which WordPress ignores',
+				{ method: 'POST', path: '/posts/12', body: { _method: 'GET', content: 'Hi' } },
+			],
+			[
+				'two different `_method`s',
+				{ method: 'POST', path: '/posts/12?_method=DELETE', query: { _method: 'GET' } },
+			],
+			[
+				'an unknown `_method`',
+				{ method: 'POST', path: '/posts/12', query: { _method: 'PURGE' } },
+			],
+		] )( 'refuses %s, sending nothing', async ( _kind, args ) => {
+			await expect( send( args ) ).rejects.toThrow( /_method/ );
+			expect( host.wpcom.request ).not.toHaveBeenCalled();
+		} );
+
 		it( 'names what a request deletes or changes, on the site its path addresses', async () => {
 			vi.mocked( host.wpcom.request ).mockImplementation( async ( _method, requestPath ) =>
 				requestPath === '/sites/456' ? { name: 'Other Site' } : {}
@@ -231,6 +258,7 @@ describe( 'wpcom_request', () => {
 				{ method: 'POST', path: '!/sites/456/plugins/jetpack/install', apiNamespace: '' },
 				{ method: 'POST', path: '!/sites/123/delete', apiNamespace: '' },
 				{ method: 'DELETE', path: '!/me/connections/5', apiNamespace: '' },
+				{ method: 'DELETE', path: '/posts/12/revisions/34' },
 			] ) {
 				await send( args );
 			}
@@ -244,6 +272,7 @@ describe( 'wpcom_request', () => {
 				'Install the plugin “jetpack” on “Other Site”?',
 				'Delete the WordPress.com site “123”?',
 				'Delete from your WordPress.com account?',
+				'Delete content from “123”?',
 			] );
 			expect( asked.filter( ( request ) => ! request.canAlwaysAllow ) ).toEqual( [
 				expect.objectContaining( { title: 'Delete the WordPress.com site “123”?' } ),
