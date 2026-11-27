@@ -330,70 +330,257 @@ function describePostDeletion(
 	};
 }
 
-// The approval request of a command that isn't routine, in words rather than command syntax.
+// The approval request of a command that isn't routine, in words rather than command syntax:
+// what it deletes or changes when Studio recognizes it, otherwise that Studio can't tell.
 function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 	const words = args.filter( ( arg ) => ! arg.startsWith( '-' ) );
 	const command = words.slice( 0, 2 ).join( ' ' );
-	const ids = words.slice( 2 );
-	const rows = {
+	const names = words.slice( 2 );
+	const has = ( flag: string ) => args.some( ( arg ) => isFlag( arg, flag ) );
+	const quoted = ( values: string[] ) => values.map( ( value ) => `“${ value }”` ).join( ', ' );
+	const ask = ( title: string, ...consequences: string[] ): ApprovalAsk => ( {
+		title,
+		consequences,
 		canAlwaysAllow: true,
 		approvedLabel: __( 'WP-CLI command approved' ),
 		deniedLabel: __( 'WP-CLI command denied' ),
-	};
+	} );
 	if ( [ 'eval', 'eval-file', 'shell' ].includes( words[ 0 ] ) || runsSuppliedPhp( args ) ) {
-		return {
+		return ask(
 			/* translators: %s: site name */
-			title: sprintf( __( 'Run PHP code on “%s”?' ), site.name ),
-			consequences: [ __( 'Studio can’t tell what this code will change on the site.' ) ],
-			...rows,
-		};
-	}
-	if ( command === 'post delete' && ids.length && ids.every( ( id ) => /^\d+$/.test( id ) ) ) {
-		return {
-			title: sprintf(
-				/* translators: 1: comma-separated post IDs, 2: site name */
-				_n( 'Delete post ID %1$s on “%2$s”?', 'Delete post IDs %1$s on “%2$s”?', ids.length ),
-				ids.join( ', ' ),
-				site.name
-			),
-			consequences: [
-				_n(
-					'The post will be permanently deleted, skipping the trash — this cannot be undone.',
-					'The posts will be permanently deleted, skipping the trash — this cannot be undone.',
-					ids.length
-				),
-			],
-			...rows,
-		};
-	}
-	if ( command === 'db reset' ) {
-		return {
-			/* translators: %s: site name */
-			title: sprintf( __( 'Erase the database of “%s”?' ), site.name ),
-			consequences: [
-				__(
-					'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.'
-				),
-			],
-			...rows,
-		};
+			sprintf( __( 'Run PHP code on “%s”?' ), site.name ),
+			__( 'Studio can’t tell what this code will change on the site.' )
+		);
 	}
 	if ( words[ 0 ] === 'search-replace' ) {
-		return {
-			/* translators: %s: site name */
-			title: sprintf( __( 'Search and replace text in the database of “%s”?' ), site.name ),
-			consequences: [
-				__( 'Every match in the site’s database will be rewritten — this cannot be undone.' ),
-			],
-			...rows,
-		};
+		return has( 'dry-run' )
+			? ask(
+					/* translators: %s: site name */
+					sprintf( __( 'Count what a search and replace would change on “%s”?' ), site.name ),
+					__( 'This will only report the matches; the database won’t change.' )
+			  )
+			: ask(
+					/* translators: %s: site name */
+					sprintf( __( 'Search and replace text in the database of “%s”?' ), site.name ),
+					__( 'Every match in the site’s database will be rewritten — this cannot be undone.' )
+			  );
 	}
-	return {
+	const identified = names.length > 0;
+	switch ( command ) {
+		case 'post delete':
+			if ( identified && names.every( ( id ) => /^\d+$/.test( id ) ) ) {
+				return ask(
+					sprintf(
+						/* translators: 1: comma-separated post IDs, 2: site name */
+						_n( 'Delete post ID %1$s on “%2$s”?', 'Delete post IDs %1$s on “%2$s”?', names.length ),
+						names.join( ', ' ),
+						site.name
+					),
+					_n(
+						'The post will be permanently deleted, skipping the trash — this cannot be undone.',
+						'The posts will be permanently deleted, skipping the trash — this cannot be undone.',
+						names.length
+					)
+				);
+			}
+			break;
+		case 'db reset':
+			return ask(
+				/* translators: %s: site name */
+				sprintf( __( 'Erase the database of “%s”?' ), site.name ),
+				__(
+					'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.'
+				)
+			);
+		case 'site empty':
+			return ask(
+				/* translators: %s: site name */
+				sprintf( __( 'Delete all the content of “%s”?' ), site.name ),
+				has( 'uploads' )
+					? __(
+							'All of its posts, pages, comments, terms, and uploaded files will be permanently deleted — this cannot be undone.'
+					  )
+					: __(
+							'All of its posts, pages, comments, and terms will be permanently deleted — this cannot be undone.'
+					  )
+			);
+		case 'plugin delete':
+		case 'plugin uninstall': {
+			const consequence =
+				command === 'plugin uninstall'
+					? __(
+							'The plugin files will be removed, along with any data the plugins delete when they uninstall — this cannot be undone.'
+					  )
+					: __( 'The plugin files will be removed from the site.' );
+			if ( has( 'all' ) ) {
+				/* translators: %s: site name */
+				return ask( sprintf( __( 'Delete every plugin on “%s”?' ), site.name ), consequence );
+			}
+			if ( identified ) {
+				return ask(
+					sprintf(
+						/* translators: 1: quoted plugin names, 2: site name */
+						_n(
+							'Delete the plugin %1$s from “%2$s”?',
+							'Delete the plugins %1$s from “%2$s”?',
+							names.length
+						),
+						quoted( names ),
+						site.name
+					),
+					consequence
+				);
+			}
+			break;
+		}
+		case 'theme delete':
+			if ( has( 'all' ) ) {
+				return ask(
+					/* translators: %s: site name */
+					sprintf( __( 'Delete every inactive theme on “%s”?' ), site.name ),
+					__( 'The theme files will be removed from the site.' )
+				);
+			}
+			if ( identified ) {
+				return ask(
+					sprintf(
+						/* translators: 1: quoted theme names, 2: site name */
+						_n(
+							'Delete the theme %1$s from “%2$s”?',
+							'Delete the themes %1$s from “%2$s”?',
+							names.length
+						),
+						quoted( names ),
+						site.name
+					),
+					__( 'The theme files will be removed from the site.' )
+				);
+			}
+			break;
+		case 'user delete':
+			if ( identified ) {
+				const reassign = args.find( ( arg ) => arg.startsWith( '--reassign=' ) )?.split( '=' )[ 1 ];
+				return ask(
+					sprintf(
+						/* translators: 1: quoted user IDs, logins, or emails, 2: site name */
+						_n(
+							'Delete the user %1$s from “%2$s”?',
+							'Delete the users %1$s from “%2$s”?',
+							names.length
+						),
+						quoted( names ),
+						site.name
+					),
+					_n(
+						'The user will be permanently deleted — this cannot be undone.',
+						'The users will be permanently deleted — this cannot be undone.',
+						names.length
+					),
+					reassign
+						? /* translators: %s: a user ID */
+						  sprintf( __( 'Their posts will go to user %s.' ), reassign )
+						: __( 'Their posts will be deleted too.' )
+				);
+			}
+			break;
+		case 'term delete':
+			// `term delete <taxonomy> <term>…`
+			if ( names.length > 1 ) {
+				const terms = names.slice( 1 );
+				return ask(
+					sprintf(
+						/* translators: 1: quoted term IDs or slugs, 2: site name */
+						_n(
+							'Delete the term %1$s on “%2$s”?',
+							'Delete the terms %1$s on “%2$s”?',
+							terms.length
+						),
+						quoted( terms ),
+						site.name
+					),
+					_n(
+						'The term will be permanently deleted and removed from its posts — this cannot be undone.',
+						'The terms will be permanently deleted and removed from their posts — this cannot be undone.',
+						terms.length
+					)
+				);
+			}
+			break;
+		case 'comment delete':
+			if ( identified ) {
+				return ask(
+					sprintf(
+						/* translators: 1: comma-separated comment IDs, 2: site name */
+						_n(
+							'Delete comment ID %1$s on “%2$s”?',
+							'Delete comment IDs %1$s on “%2$s”?',
+							names.length
+						),
+						names.join( ', ' ),
+						site.name
+					),
+					has( 'force' )
+						? _n(
+								'The comment will be permanently deleted, skipping the trash — this cannot be undone.',
+								'The comments will be permanently deleted, skipping the trash — this cannot be undone.',
+								names.length
+						  )
+						: _n(
+								'The comment will move to the trash, or be permanently deleted if it is already there.',
+								'The comments will move to the trash, or be permanently deleted if they are already there.',
+								names.length
+						  )
+				);
+			}
+			break;
+		case 'menu delete':
+			if ( identified ) {
+				return ask(
+					sprintf(
+						/* translators: 1: quoted menu names, 2: site name */
+						_n(
+							'Delete the menu %1$s on “%2$s”?',
+							'Delete the menus %1$s on “%2$s”?',
+							names.length
+						),
+						quoted( names ),
+						site.name
+					),
+					_n(
+						'The menu will be permanently deleted with its items — this cannot be undone.',
+						'The menus will be permanently deleted with their items — this cannot be undone.',
+						names.length
+					)
+				);
+			}
+			break;
+		case 'option delete':
+			if ( identified ) {
+				return ask(
+					sprintf(
+						/* translators: 1: quoted option names, 2: site name */
+						_n(
+							'Delete the option %1$s on “%2$s”?',
+							'Delete the options %1$s on “%2$s”?',
+							names.length
+						),
+						quoted( names ),
+						site.name
+					),
+					_n(
+						'The setting will be permanently deleted — this cannot be undone.',
+						'The settings will be permanently deleted — this cannot be undone.',
+						names.length
+					)
+				);
+			}
+			break;
+	}
+	return ask(
 		/* translators: %s: site name */
-		title: sprintf( __( 'Run a WP-CLI command on “%s”?' ), site.name ),
-		consequences: [ __( 'Studio can’t tell what this command will change on the site.' ) ],
-		...rows,
-	};
+		sprintf( __( 'Run a WP-CLI command on “%s”?' ), site.name ),
+		__( 'Studio can’t tell what this command will change on the site.' )
+	);
 }
 
 export const runWpCliTool = defineTool(

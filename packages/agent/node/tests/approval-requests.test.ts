@@ -293,6 +293,16 @@ describe( 'wp_cli', () => {
 			'post delete 2 --force',
 			'db reset --yes',
 			"eval 'echo 1;'",
+			'search-replace old.test new.test --dry-run',
+			'site empty --uploads --yes',
+			'plugin delete akismet hello',
+			'plugin uninstall akismet',
+			'theme delete twentytwenty',
+			'user delete bob --reassign=1',
+			'term delete category 3',
+			'comment delete 4',
+			'menu delete Main',
+			'option delete blogname',
 			'cron event run --due-now',
 		] ) {
 			await run( 'wp_cli', { nameOrPath: 'My Site', command } );
@@ -308,6 +318,47 @@ describe( 'wp_cli', () => {
 				'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.',
 			],
 			[ 'Run PHP code on “My Site”?', 'Studio can’t tell what this code will change on the site.' ],
+			[
+				'Count what a search and replace would change on “My Site”?',
+				'This will only report the matches; the database won’t change.',
+			],
+			[
+				'Delete all the content of “My Site”?',
+				'All of its posts, pages, comments, terms, and uploaded files will be permanently deleted — this cannot be undone.',
+			],
+			[
+				'Delete the plugins “akismet”, “hello” from “My Site”?',
+				'The plugin files will be removed from the site.',
+			],
+			[
+				'Delete the plugin “akismet” from “My Site”?',
+				'The plugin files will be removed, along with any data the plugins delete when they uninstall — this cannot be undone.',
+			],
+			[
+				'Delete the theme “twentytwenty” from “My Site”?',
+				'The theme files will be removed from the site.',
+			],
+			[
+				'Delete the user “bob” from “My Site”?',
+				'The user will be permanently deleted — this cannot be undone.',
+				'Their posts will go to user 1.',
+			],
+			[
+				'Delete the term “3” on “My Site”?',
+				'The term will be permanently deleted and removed from its posts — this cannot be undone.',
+			],
+			[
+				'Delete comment ID 4 on “My Site”?',
+				'The comment will move to the trash, or be permanently deleted if it is already there.',
+			],
+			[
+				'Delete the menu “Main” on “My Site”?',
+				'The menu will be permanently deleted with its items — this cannot be undone.',
+			],
+			[
+				'Delete the option “blogname” on “My Site”?',
+				'The setting will be permanently deleted — this cannot be undone.',
+			],
 			[
 				'Run a WP-CLI command on “My Site”?',
 				'Studio can’t tell what this command will change on the site.',
