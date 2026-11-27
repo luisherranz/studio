@@ -46,7 +46,7 @@ wp_cli plugin list --status=active --format=json
 3. Discover registered blocks:
 
 ```text
-wp_cli eval 'foreach (\WP_Block_Type_Registry::get_instance()->get_all_registered() as $n => $b) echo $n . PHP_EOL;'
+wp_cli studio block-type list
 ```
 
 4. If you expect a plugin block but it is missing, check whether the plugin uses modules or feature flags, then activate the relevant module.
@@ -101,7 +101,7 @@ wp_cli wc product_cat create --name="Single Origin" --user=admin
 5. Discover the registered WooCommerce blocks so storefront and landing pages use editable plugin blocks rather than raw HTML:
 
 ```text
-wp_cli eval 'foreach (\WP_Block_Type_Registry::get_instance()->get_all_registered() as $n => $b) if (strpos($n, "woocommerce/") === 0 && (!isset($b->supports["inserter"]) || $b->supports["inserter"] !== false)) echo $n . PHP_EOL;'
+wp_cli studio block-type list --namespace=woocommerce --inserter
 ```
 
 Use blocks such as `woocommerce/product-collection`, `woocommerce/featured-product`, and `woocommerce/all-products` to surface the catalog.
@@ -215,7 +215,7 @@ wp_cli plugin install jetpack --activate
 2. Discover candidate Jetpack blocks by listing what Jetpack has registered:
 
 ```text
-wp_cli eval 'foreach (\WP_Block_Type_Registry::get_instance()->get_all_registered() as $n => $b) if (strpos($n, "jetpack/") === 0 && (!isset($b->supports["inserter"]) || $b->supports["inserter"] !== false)) echo $n . PHP_EOL;'
+wp_cli studio block-type list --namespace=jetpack --inserter
 ```
 
 If the block you expect is not listed, the relevant Jetpack module is probably inactive. Run:

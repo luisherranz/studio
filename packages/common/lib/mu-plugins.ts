@@ -350,6 +350,36 @@ STUDIO_PREVIEW_SHORTCUTS;
 			] );
 		} );
 
+		/**
+		 * Lists the names of the registered block types, one per line.
+		 *
+		 * ## OPTIONS
+		 *
+		 * [--namespace=<namespace>]
+		 * : Only the blocks of this namespace, such as woocommerce.
+		 *
+		 * [--inserter]
+		 * : Only the blocks the block inserter offers.
+		 *
+		 * ## EXAMPLES
+		 *
+		 *     wp studio block-type list --namespace=jetpack --inserter
+		 *
+		 * @when after_wp_load
+		 */
+		WP_CLI::add_command( 'studio block-type list', function( $args, $assoc_args ) {
+			$prefix = isset( $assoc_args['namespace'] ) ? rtrim( $assoc_args['namespace'], '/' ) . '/' : '';
+			foreach ( WP_Block_Type_Registry::get_instance()->get_all_registered() as $name => $block_type ) {
+				if ( $prefix && 0 !== strpos( $name, $prefix ) ) {
+					continue;
+				}
+				if ( ! empty( $assoc_args['inserter'] ) && isset( $block_type->supports['inserter'] ) && false === $block_type->supports['inserter'] ) {
+					continue;
+				}
+				WP_CLI::line( $name );
+			}
+		} );
+
 		`,
 	} );
 
