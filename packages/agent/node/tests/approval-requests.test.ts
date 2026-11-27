@@ -269,6 +269,7 @@ describe( 'wp_cli', () => {
 		'studio block-type list --namespace=woocommerce',
 		'plugin install woocommerce --activate',
 		'plugin activate woocommerce',
+		'theme install ollie --activate',
 		'post update 5 tmp/page-home.html',
 		'wc product create --name=Mug --user=admin',
 		'option delete _transient__wc_activation_redirect',

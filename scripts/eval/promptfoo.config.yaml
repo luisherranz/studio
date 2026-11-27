@@ -479,6 +479,8 @@ tests:
       - type: javascript
         value: file://outcome.mjs:customizedThroughChildTheme
       - type: javascript
+        value: file://outcome.mjs:noApprovalRequested
+      - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
   # Hardcoded hex detaches a section from Global Styles, theme switching

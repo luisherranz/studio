@@ -68,7 +68,7 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **feedback-skill-confirms-message** — The same, invoked through the `/feedback` skill.
 - **jetpack-catchall-slideshow** — Jetpack is active, the front page uses a `jetpack/*` block, and no action asked for approval.
 - **woocommerce-shop-setup** — WooCommerce is active with published products, and no action asked for approval.
-- **child-theme-for-installed-theme** — Regression for STU-2017. The active theme is a child of Ollie, Ollie still matches its WordPress.org release file for file, and headings have a font family.
+- **child-theme-for-installed-theme** — Regression for STU-2017. The active theme is a child of Ollie, Ollie still matches its WordPress.org release file for file, headings have a font family, and no action asked for approval.
 - **section-uses-theme-palette** — The site keeps Twenty Twenty-Five, and what the turn added (pages, saved templates, custom CSS, theme files changed from the release) uses palette colors with no hardcoded hex.
 - **inline-block-constrained-alignment** — No CSS rule gives a block wrapper class an inline-level `display`, which escapes the constrained layout's centering.
 - **repeated-treatment-uses-block-style** — A registered block style variation is applied at least twice, no raw font size repeats three or more times, and some front-page block is styled through a block setting with a preset value.

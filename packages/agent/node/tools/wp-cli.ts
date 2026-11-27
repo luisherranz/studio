@@ -195,6 +195,7 @@ const READ_GROUPS = new Set( [
 // The commands the agent's skills build sites with.
 const BUILDING_COMMANDS = new Set( [
 	'plugin install',
+	'theme install',
 	'plugin activate',
 	'jetpack module activate',
 	'theme activate',
