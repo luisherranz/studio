@@ -1,0 +1,30 @@
+theme delete --all
+  Delete every inactive theme on “Review installation”?
+  The theme files will be removed from the site.
+theme delete --all --force
+  Delete every theme on “Review installation”, including the active one?
+  The theme files will be removed from the site, including the active theme’s.
+theme delete twentytwentyfive --force
+  Delete the theme “twentytwentyfive” from “Review installation”?
+  The theme files will be removed from the site, even if the site uses it now.
+plugin uninstall akismet --skip-delete --url=http://example.test/sub/
+  Uninstall the plugin “akismet” on “Review installation”?
+  Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone.
+  The plugin files will stay.
+plugin uninstall --all --skip-delete
+  Uninstall every plugin on “Review installation”?
+  Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone.
+  The plugin files will stay.
+user delete editor --url=http://example.test/sub/ --reassign=2
+  Delete the user “editor” from “example.test/sub”?
+  Their account will be permanently deleted, or, on a multisite network, removed from this site only.
+  Their posts will go to user 2.
+user delete editor --network --yes
+  Delete the user “editor” from “Review installation”?
+  The user will be permanently deleted — this cannot be undone.
+  Their posts will be deleted too.
+plugin delete akismet --url=http://example.test/sub/
+  Delete the plugin “akismet” from “Review installation”?
+  The plugin files will be removed from the site.
+  Any other sites using this installation will lose them too.
+8/8 requests matched; all declined; no WP-CLI command dispatched.

@@ -404,3 +404,27 @@ The shared sentences no longer infer a network from `--url`. They read "Any othe
 - oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
 - 449 unit tests of the agent package and the terminal UI pass.
 - No CLI or Desktop e2e file runs the `wp_cli` tool's requests; the terminal run above covers the forced theme cleanup.
+
+## reviewer-astra — 6411dbb12e26b25c869c33ed1bb0cc31fd000eb4
+
+**Request changes: name the selected site for an uninstall that keeps the plugin files.** The three consequence fixes from my previous review are correct. I checked eight real tool requests without dispatching any: forced cleanup includes the active theme, `--skip-delete` warns about data loss while keeping the files, and removing a site member is distinguished from deleting the network account (`checked-requests.txt`).
+
+In the new `keepsFiles` branch, both uninstall titles still use `siteName` rather than `ownSiteName` (`packages/agent/node/tools/wp-cli.ts:490,507`). The main site and `/sub/` produce **identical** cards. That distinction matters even for a bundled plugin: on a disposable multisite I activated Hello Dolly on both sites, then ran the native uninstall with `--deactivate --skip-delete` on `/sub/`. It was inactive there afterward, still active on the main site, and its file remained installed. WordPress runs the uninstall hook in the selected site's context; data loss can depend on which site was selected. The two tool cards and the before/after observations are in `uninstall-scope.txt`.
+
+Use the selected address for the two file-preserving uninstall titles when supplied. Keep the installation label for shared-file deletion, and keep the existing qualified data-loss warning: the hook's effects are plugin-specific. The existing named `--skip-delete` test already passes a subsite URL; its expectation should distinguish that target. No network discovery or new plumbing is necessary.
+
+**Minor wording:** the new bulk uninstall title says “every plugin” even with `--exclude=akismet`, which WP-CLI honors (`excluded-plugin.txt`). This overstates rather than understates the scope. “Selected plugins” when there are exclusions would be accurate without listing or resolving them.
+
+**Verification**
+
+- **lint-review, typecheck, knip, tests:** oxlint and Prettier on all 84 changed JS/TS files, ESLint on the changed stylesheet, typecheck, knip and all 2,111 relevant tests in 190 files passed (`verification.txt`).
+- **cli-e2e-whole:** 62/63 passed. The remaining Blueprint test could not download Classic Editor (cURL 35, connection reset). **e2e-whole:** 22/26 passed; three import flows and the upgrade flow failed during a run with container `ENOSPC` errors. Neither suite is green; rerun with working downloads and sufficient container disk (`verification.txt`).
+- **light-and-dark:** inspected the pending question, consequence, three decisions and denied row in the running chat playground in both schemes (`cards.png`).
+- **agent-evals:** the affected decline and build assertions are present. The isolated affected-case run stopped before inference because the Studio login was invalid/expired (`verification.txt`). A human must sign in and rerun the push, deletion, build, installed-theme, slideshow, WooCommerce, Global Styles and affected routing cases.
+- **agents-md, scope, present-need, least-machinery, test-value:** the revised prompts use call-time translations and the existing request type. The additional tests check wording that changes the user's decision. The remaining target is already in the call and in a test; fixing its title requires no additional lookup or abstraction.
+
+**Left out:** no second approval, inventory of subsites, inspection of third-party uninstall hooks, or full WP-CLI option parser. None is needed to name the context where WordPress will run the uninstall. File checkpoints and approval of ordinary live content edits remain out of scope.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/13/evidence`

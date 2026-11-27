@@ -1,0 +1,18 @@
+Changed 84 JS/TS files and one stylesheet.
+oxlint: pass
+All matched files use Prettier code style!
+eslint: pass
+typecheck: pass
+knip: pass
+ Test Files  190 passed (190)
+      Tests  2111 passed (2111)
+
+ FAIL  |cli| commands/site/tests/create-blueprint.e2e.test.ts > CLI e2e: studio site create --blueprint > creates a site from a Blueprint that installs a plugin
+Caused by: HTTP request failed: cURL error 35: Recv failure: Connection reset by peer. Method=GET, URL=https://downloads.wordpress.org/plugin/classic-editor.latest-stable.zip
+ Test Files  1 failed | 10 passed (11)
+      Tests  1 failed | 62 passed (63)
+
+[CLI] Error: ENOSPC: no space left on device, mkdtemp '/tmp/studio-app-e2e-session-fb55bd24-40be-4504-99ab-34a7a833ce6d/config/php-bin/8.4.28-studio-1.tmp-XXXXXX'
+  4 failed
+  22 passed (16.2m)
+[env] `studio auth status` finds the owner's login from <Studio login file> invalid or expired. Owner: run `studio auth login` in your own Studio (or log in from the Studio app), then run the evals again. Agents cannot log in themselves: `open` is shimmed for them.

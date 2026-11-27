@@ -1,0 +1,11 @@
+Disposable Studio multisite, main site plus /sub/, only bundled Hello Dolly. Status from wp plugin get hello --field=status.
+Before: main=active, sub=active
+Native WP-CLI on the disposable fixture: plugin uninstall hello --deactivate --skip-delete --url=<subsite>
+Deactivating 'hello'...
+Plugin 'hello' deactivated.
+Ran uninstall procedure for 'hello' plugin without deleting.
+Success: Uninstalled 1 of 1 plugins.
+After: main=active, sub=inactive
+Agent tool, same operation except for the selected site; host declines both:
+http://example.test/ -> Uninstall the plugin “hello” on “Review installation”? Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone. The plugin files will stay.
+http://example.test/sub/ -> Uninstall the plugin “hello” on “Review installation”? Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone. The plugin files will stay.

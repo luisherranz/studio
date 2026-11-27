@@ -1,0 +1,5 @@
+plugin uninstall --all --exclude=akismet --skip-delete
+Actual question: Uninstall every plugin on “Review installation”?
+Bundled WP-CLI extension-command/src/WP_CLI/ParsePluginNameInput.php
+27: if ( $all && $exclude ) {
+32: return ! in_array( $slug, $exclude_list, true );
