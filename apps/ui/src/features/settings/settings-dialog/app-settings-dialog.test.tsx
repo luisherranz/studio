@@ -190,6 +190,26 @@ describe( 'WordPress Studio settings', () => {
 		);
 	} );
 
+	it( 'writes no Permissions change when it can’t read the stored list, and says so', async () => {
+		const { connector } = await setup( {
+			section: 'permissions',
+			preferences: { alwaysAllowedTools: [ 'site_push', 'site_pull' ] },
+		} );
+		await screen.findByRole( 'group', { name: 'Agent permissions' } );
+		// `/permissions` sets pulling back to Ask, then the read of the stored list fails.
+		await connector.setUserPreferences( { alwaysAllowedTools: [ 'site_push' ] } );
+		vi.mocked( connector.setUserPreferences ).mockClear();
+		vi.mocked( connector.getUserPreferences ).mockRejectedValueOnce( new Error( 'offline' ) );
+
+		await choose( 'Push sites', 'Ask' );
+
+		expect( await screen.findByText( ERROR ) ).toBeVisible();
+		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+		expect( ( await connector.getUserPreferences() ).alwaysAllowedTools ).toEqual( [
+			'site_push',
+		] );
+	} );
+
 	it( 'shows no Permissions on a Studio whose agent asks for no approval', async () => {
 		await setup( {
 			overrides: {

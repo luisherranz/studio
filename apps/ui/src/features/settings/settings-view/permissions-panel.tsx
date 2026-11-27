@@ -1,5 +1,6 @@
 import { getAlwaysAllowableTools } from '@studio/agent/protocol/approvals';
 import { __ } from '@wordpress/i18n';
+import { useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SettingsGroup, SettingsLoadState, SettingsRow, SettingsSelect } from './rows';
@@ -13,6 +14,7 @@ export function PermissionsPanel() {
 	const connector = useConnector();
 	const { data, isError, refetch } = useUserPreferences();
 	const save = useSaveUserPreferences();
+	const [ readFailed, setReadFailed ] = useState( false );
 	if ( ! data ) {
 		return <SettingsLoadState loadFailed={ isError } onRetry={ () => void refetch() } />;
 	}
@@ -23,7 +25,7 @@ export function PermissionsPanel() {
 	];
 	return (
 		<div className={ styles.preferencesPanel }>
-			{ save.isError ? (
+			{ save.isError || readFailed ? (
 				<div className={ styles.errorMessage }>
 					{ __( 'An error occurred while saving settings. Please try again.' ) }
 				</div>
@@ -43,18 +45,20 @@ export function PermissionsPanel() {
 							options={ options }
 							onChange={ ( value ) =>
 								// The list as stored now: a request's "Always allow" or `/permissions` may
-								// have changed it while Settings stayed open, without a refetch.
-								void connector
-									.getUserPreferences()
-									.catch( () => data )
-									.then( ( stored ) => {
+								// have changed it while Settings stayed open, without a refetch. Without
+								// it, nothing is written, so a stale list can't restore what was revoked.
+								void connector.getUserPreferences().then(
+									( stored ) => {
+										setReadFailed( false );
 										const others = ( stored.alwaysAllowedTools ?? [] ).filter(
 											( name ) => name !== toolName
 										);
 										save.mutate( {
 											alwaysAllowedTools: value === 'always' ? [ ...others, toolName ] : others,
 										} );
-									} )
+									},
+									() => setReadFailed( true )
+								)
 							}
 						/>
 					</SettingsRow>
