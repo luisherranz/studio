@@ -230,7 +230,7 @@ TAXONOMIST_LOG={site_path}/taxonomist-data/logs/changes-{timestamp}.tsv
 TAXONOMIST_MODE=preview
 ```
 
-Show the user the preview results, then apply the approved plan by running it again with:
+Show the user the preview results. **Use `AskUserQuestion` to confirm** before applying. After they confirm, run again with:
 
 ```
 TAXONOMIST_SUGGESTIONS={site_path}/taxonomist-data/results/suggestions.json
