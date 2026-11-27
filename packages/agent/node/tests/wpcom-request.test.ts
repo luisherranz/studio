@@ -279,6 +279,29 @@ describe( 'wpcom_request', () => {
 			] );
 		} );
 
+		it( 'names a plugin change by the field its API reads', async () => {
+			for ( const args of [
+				{
+					method: 'POST',
+					path: '/plugins/akismet/akismet',
+					body: { active: true, status: 'inactive' },
+				},
+				{
+					method: 'POST',
+					path: '/plugins/akismet',
+					body: { active: false, status: 'active' },
+					apiNamespace: '',
+				},
+			] ) {
+				await send( args );
+			}
+
+			expect( asked.map( ( request ) => request.title ) ).toEqual( [
+				'Deactivate the plugin “akismet” on “123”?',
+				'Deactivate the plugin “akismet” on “123”?',
+			] );
+		} );
+
 		it( 'names the live site, looking it up on WordPress.com when Studio has no record of it', async () => {
 			vi.mocked( host.wpcom.request ).mockResolvedValueOnce( { name: 'My Live Site' } );
 

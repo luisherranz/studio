@@ -251,13 +251,14 @@ const normalizePath = ( fullPath: string ) =>
 /**
  * The change a request makes, when it asks for approval: any deletion, whether run as `DELETE` or
  * sent as the v1.1 API's `POST …/delete`, and a write that installs, activates, deactivates, or
- * removes a plugin, or switches the theme, in the v1.1 or the `wp/v2` API. `method` is the one
- * WordPress runs (`effectiveMethod`).
+ * removes a plugin, or switches the theme, in the v1.1 API (`v1`) or the `wp/v2` API. `method` is
+ * the one WordPress runs (`effectiveMethod`).
  */
 function findLiveChange(
 	method: string,
 	sitePath: string,
-	params: Record< string, unknown >
+	params: Record< string, unknown >,
+	v1: boolean
 ): LiveChange | undefined {
 	const deletes = method === 'DELETE' || /(^|\/)delete$/.test( sitePath );
 	const [ , resource, rest ] = sitePath.match( /^\/sites\/[^/]+\/([^/]+)(?:\/(.+))?$/ ) ?? [];
@@ -290,9 +291,9 @@ function findLiveChange(
 	if ( rest.endsWith( '/install' ) ) {
 		return { kind: 'install', plugin: pluginName( rest.slice( 0, -'/install'.length ) ) };
 	}
-	// v1.1 sets `active`; `wp/v2` sets `status` to "active", "network-active", or "inactive".
-	if ( 'active' in params || 'status' in params ) {
-		const active = 'active' in params ? restBoolean( params.active ) : params.status !== 'inactive';
+	// v1.1 reads only `active`; `wp/v2` reads only `status`: "active", "network-active", or "inactive".
+	if ( v1 ? 'active' in params : 'status' in params ) {
+		const active = v1 ? restBoolean( params.active ) : params.status !== 'inactive';
 		return { kind: active ? 'activate' : 'deactivate', plugin: pluginName( rest ) };
 	}
 	return undefined;
@@ -496,7 +497,8 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 				const change = findLiveChange(
 					effectiveMethod( method, fullPath, args.query, body ),
 					sitePath,
-					sentParams( fullPath, args.query, body )
+					sentParams( fullPath, args.query, body ),
+					! apiNamespace
 				);
 				if ( change ) {
 					// The site the path addresses, which an absolute path names itself.
