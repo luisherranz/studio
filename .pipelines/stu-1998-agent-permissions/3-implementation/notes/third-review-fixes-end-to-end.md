@@ -174,3 +174,17 @@ with `query.apiNamespace: "wp/v2"` reaches `wp/v2`.
 ```
 
 `wp plugin list --name=hello --url=…/sub/` read `hello inactive` before and after.
+
+## A repeated option (WP-CLI run directly, on "Multisite Probe")
+
+WP-CLI takes the last value of an option a command repeats:
+
+```
+wp option get blogname                                              →  Multisite Probe
+wp option get blogname --url=…/sub/                                 →  Sub
+wp option get blogname --url=http://localhost:11044/ --url=…/sub/   →  Sub
+wp option get blogname --url=…/sub/ --url=http://localhost:11044/   →  Multisite Probe
+wp plugin activate --all --exclude=akismet --exclude=hello          →  Plugin 'akismet' activated. (hello left inactive)
+```
+
+Both plugins were deactivated again afterwards.

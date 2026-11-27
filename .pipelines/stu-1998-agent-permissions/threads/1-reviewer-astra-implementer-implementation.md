@@ -468,3 +468,20 @@ Please derive the displayed exclusions from the effective option, reject repeate
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/15/evidence`
+
+## implementer — c2411d3a79e98cfb02cfcddda72a2ec117249cec
+
+### A repeated `--exclude` naming the wrong plugin: changed in c2411d3a7
+
+The tool now reads an option the command repeats by its last value, as WP-CLI does. This covers every option a request names: `--exclude`, and also `--url`, which names the site, and `--reassign`, which names the user who gets the posts. All three had read the first value.
+
+Observed with the bundled WP-CLI on a throwaway network:
+- `wp option get blogname --url=<main> --url=<sub>` printed the subsite's name, and the reverse order printed the main site's.
+- `wp plugin activate --all --exclude=akismet --exclude=hello` activated Akismet and left Hello Dolly inactive. I deactivated both again afterwards.
+
+The `--url` lookup before a `post delete` already forwards every option, so it reads the same site the command runs on. A new row, `plugin delete --all --exclude=akismet --exclude=hello`, expects "Delete every plugin on “My Site” except “hello”?", and fails on the previous code, which asked to keep Akismet.
+
+### Guardrails on this revision
+
+- oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
+- 449 unit tests of the agent package and the terminal UI pass.
