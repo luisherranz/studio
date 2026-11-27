@@ -180,6 +180,45 @@ it( 'shows the card again for a request the run still waits on after a reload', 
 	);
 } );
 
+it( 'offers Always allow on a request that offers it', async () => {
+	const connector = createFakeConnector( {
+		sites: [ site ],
+		sessions: [
+			chat( 'pushing', [
+				promptEntry( 'Push my site' ),
+				assistantToolCallEntry( 'site_push', { nameOrPath: 'My site', remoteSite: 'wpcom:111' } ),
+			] ),
+		],
+	} );
+	renderApp( { connector, path: '/sessions/pushing' } );
+	await openChat();
+	emit( connector, 'pushing', { type: 'run.started', timestamp: timestamp() } );
+
+	emit( connector, 'pushing', {
+		type: 'approval.requested',
+		timestamp: timestamp(),
+		request: {
+			...deletion( 'My site', 'tool-call-1' ),
+			toolName: 'site_push',
+			title: 'Push “My site” to “My Live Site”?',
+			canAlwaysAllow: true,
+		},
+	} );
+
+	const card = await screen.findByRole( 'group', { name: 'Push “My site” to “My Live Site”?' } );
+	expect(
+		within( card )
+			.getAllByRole( 'button' )
+			.map( ( button ) => button.textContent )
+	).toEqual( [ 'Yes, go ahead', 'Always allow', 'No, stop' ] );
+	fireEvent.click( within( card ).getByRole( 'button', { name: 'Always allow' } ) );
+	expect( connector.decideAgentRunApproval ).toHaveBeenCalledWith(
+		'pushing-run',
+		'tool-call-1',
+		'always'
+	);
+} );
+
 it( 'marks a chat waiting on a request as needing an answer while the user is in another', async () => {
 	const connector = createFakeConnector( {
 		sites: [ site ],

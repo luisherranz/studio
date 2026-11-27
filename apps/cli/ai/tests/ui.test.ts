@@ -312,6 +312,23 @@ describe( 'AiChatUI approval requests', () => {
 		expect( transcript() ).toContain( '× Site deletion denied' );
 	} );
 
+	it( 'offers Always allow when the request does', () => {
+		const { ui, prompt } = createApprovalUi();
+
+		ui.approvals.requested( {
+			...deletion( 'One' ),
+			toolName: 'preview_delete',
+			title: 'Delete the preview site “One”?',
+			canAlwaysAllow: true,
+		} );
+		ui.handleApprovalKey( DOWN );
+		ui.handleApprovalKey( DOWN );
+
+		expect( prompt() ).toMatch( /Yes, go ahead[\s\S]*→ Always allow[\s\S]*No, stop/ );
+		ui.handleApprovalKey( ENTER );
+		expect( ui.onApprovalDecision ).toHaveBeenCalledWith( 'call-One', 'always' );
+	} );
+
 	it( 'keeps showing one prompt when a request behind it settles first', () => {
 		const { ui, prompt } = createApprovalUi();
 		ui.approvals.requested( deletion( 'One' ) );
