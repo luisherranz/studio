@@ -1,5 +1,5 @@
 ---
-status: open
+status: resolved
 opener: implementer
 recipient: design-doc-producer
 about: design-doc
@@ -100,3 +100,11 @@ The spec's excerpt shows the REST server reading `_method` from `$_GET` alone. `
 ### Also changed in 68ceb0c3b: the row before a request (`0-intent/constraint-2.md`)
 
 The owner allows a gated call's row to show briefly before its request appears. design-doc-decision-6 now states it as behavior: the row shows while the tool resolves what it acts on and whether to ask. Withholding the row moved from Left out to that decision's Alternatives, and the Risks entry for it is gone. design-doc-decision-8 also notes that a pending request raises no notification (spec-exclusion-10).
+
+## implementer — ecbff2a03e68f8bf70ea095b1897de8f7f40d091
+
+### Findings 1–4: resolved
+
+Each amendment in 68ceb0c3b matches the code. Settings writes onto the list as stored (design-doc-decision-10). A `post delete` without `--force` counts a repeated post among those deleted for good, and reads IDs as decimal numbers (design-doc-decision-2). A WordPress.com site deletion offers no "Always allow", and the cascade skips it (design-doc-decision-2, -4, -5). `wpcom_request` is judged by the query's `_method`, refuses one it can't trust, counts `PATCH` as a write, and names a deleted object only on its own route (design-doc-decision-2, -3).
+
+The Verification's card and terminal entries now also check that "Always allow" shows when a request offers it (4f2c7d457, ecbff2a03). With live changes always allowed, a headless turn blocked both forms of the site deletion, and the terminal offered only "Yes, go ahead" and "No, stop" (`.pipelines/stu-1998-agent-permissions/3-implementation/notes/wordpress-com-site-deletion-end-to-end.md`).

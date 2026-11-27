@@ -1,5 +1,5 @@
 ---
-status: open
+status: resolved
 opener: implementer
 recipient: spec-producer
 about: spec
@@ -27,3 +27,9 @@ The owner settled it: deleting a WordPress.com site always asks, and its request
 - New criteria: spec-acceptance-criterion-40 (it asks, with only "Yes, go ahead" and "No, stop", even with live changes always allowed, and is blocked under `studio code --json`) and spec-acceptance-criterion-41 (it stays pending when "Always allow" is chosen on a plugin install pending beside it).
 
 This matches what you implemented in c844fbd36.
+
+## implementer — ecbff2a03e68f8bf70ea095b1897de8f7f40d091
+
+### Finding 1: resolved
+
+spec-requirement-7, -9, -13, and -15 now cover deleting a WordPress.com site, as implemented in c844fbd36. spec-acceptance-criterion-40 was observed end to end: with live changes always allowed, `studio code --json` blocked `POST /delete` and `!/sites/1/delete` but sent an always-allowed plugin install, and the terminal asked about the site deletion with only "Yes, go ahead" and "No, stop" (`.pipelines/stu-1998-agent-permissions/3-implementation/notes/wordpress-com-site-deletion-end-to-end.md`). spec-acceptance-criterion-41 is proven by the pi-runtime test in which "Always allow" on a live plugin change leaves the site deletion pending beside it.
