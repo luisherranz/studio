@@ -23,9 +23,12 @@ export const importSiteTool = defineTool(
 					site.name
 				),
 				consequences: [
-					// A WordPress export adds its content; every other backup replaces the site's.
+					// A WordPress export adds its content, a database dump replaces the site's database,
+					// and every other backup replaces its files and database.
 					args.importFile.toLowerCase().endsWith( '.xml' )
 						? __( 'This will add the posts, pages, and media in the export to the site.' )
+						: args.importFile.toLowerCase().endsWith( '.sql' )
+						? __( 'This will replace the site’s database with the backup’s.' )
 						: __( 'This will replace the site’s files and database with the backup’s.' ),
 				],
 				canAlwaysAllow: true,

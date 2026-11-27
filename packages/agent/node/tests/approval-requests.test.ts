@@ -132,6 +132,22 @@ describe( 'site tools', () => {
 		] );
 	} );
 
+	it( 'says what importing each kind of backup replaces', async () => {
+		for ( const importFile of [
+			'/backups/site.zip',
+			'/backups/site.sql',
+			'/backups/export.xml',
+		] ) {
+			await run( 'site_import', { nameOrPath: 'My Site', importFile } );
+		}
+
+		expect( asked.map( ( request ) => request.consequences ) ).toEqual( [
+			[ 'This will replace the site’s files and database with the backup’s.' ],
+			[ 'This will replace the site’s database with the backup’s.' ],
+			[ 'This will add the posts, pages, and media in the export to the site.' ],
+		] );
+	} );
+
 	it( 'names the remote site of a push or pull, its environment, and its provider', async () => {
 		await rememberRemoteSite( 'wpcom', fakeSite.id, fakeRemoteSite );
 		await rememberRemoteSite( 'wpcom', fakeSite.id, {
