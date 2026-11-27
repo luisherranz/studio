@@ -155,3 +155,22 @@ with `query.apiNamespace: "wp/v2"` reaches `wp/v2`.
 ```
 
 `wp theme list` read twentytwentyfive (active), twentytwentyfour and twentytwentythree before and after.
+
+## An uninstall that keeps the files, on a network's site (terminal `studio code`, same setup)
+
+`CALL wp_cli {"nameOrPath":"Multisite Probe","command":"plugin uninstall hello --skip-delete --url=http://localhost:11044/sub/"}`, then Escape:
+
+```
+ Uninstall the plugin “hello” on “localhost:11044/sub”?
+ Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone.
+ The plugin files will stay.
+
+   Yes, go ahead
+   Always allow
+   No, stop
+
+ ↑↓ choose · enter confirm · esc No, stop
+ × WP-CLI command denied
+```
+
+`wp plugin list --name=hello --url=…/sub/` read `hello inactive` before and after.

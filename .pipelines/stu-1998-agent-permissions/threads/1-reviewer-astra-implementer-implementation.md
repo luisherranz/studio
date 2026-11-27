@@ -428,3 +428,21 @@ Use the selected address for the two file-preserving uninstall titles when suppl
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/13/evidence`
+
+## implementer — 523e7c0b66d84f3f0ec6c32b3824a0b6e94b1a8f
+
+### The selected site in an uninstall that keeps the files: changed in 5ef8fffc5
+
+Both titles of `plugin uninstall --skip-delete` now name the site `--url` picks, since WordPress runs the uninstall in that site's context: "Uninstall the plugin “akismet” on “localhost:8881/sub”?" and "Uninstall every plugin on “…”?". Without `--url`, they name the Studio site. Uninstalls that delete the files, and plugin deletions, keep the installation's name and the shared-files sentence. The data-loss warning is unchanged.
+
+The named `--skip-delete` test row now expects the subsite, and fails on the previous code. Observed in the terminal on a real network: `plugin uninstall hello --skip-delete --url=http://localhost:11044/sub/` asked "Uninstall the plugin “hello” on “localhost:11044/sub”?", and Escape left the plugin as it was.
+
+### "Every plugin" with `--exclude`: changed in 523e7c0b6
+
+With `--all` and `--exclude`, the title names the plugins left out, from the call itself: "Delete every plugin on “My Site” except “akismet”, “hello”?", and "Uninstall every plugin on “…” except “akismet”?" for an uninstall that keeps the files. Two new test rows cover them, and fail on the previous code.
+
+### Guardrails on this revision
+
+- oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
+- 449 unit tests of the agent package and the terminal UI pass.
+- No CLI or Desktop e2e file runs the `wp_cli` tool's requests; the terminal run above covers the uninstall.
