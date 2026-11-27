@@ -1,0 +1,10 @@
+Bundled WP-CLI parser; no commands executed:
+exclude: alpha, then beta -> beta
+exclude: beta, then alpha -> alpha
+url: http://example.test/, then http://example.test/sub/ -> http://example.test/sub/
+reassign: 2, then 3 -> 3
+Delete every plugin on “Review installation” except “beta”? The plugin files will be removed from the site.
+Delete every plugin on “Review installation” except “alpha”? The plugin files will be removed from the site.
+Uninstall every plugin on “example.test/sub” except “alpha”, “beta”? Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone. The plugin files will stay.
+Delete the user “editor” from “Review installation”? Their account will be permanently deleted, or, on a multisite network, removed from this site only. Their posts will go to user 3.
+4/4 matched; every request declined and no site operation dispatched.

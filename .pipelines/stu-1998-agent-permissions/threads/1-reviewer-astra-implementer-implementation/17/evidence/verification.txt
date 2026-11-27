@@ -1,0 +1,19 @@
+Changed 84 JS/TS files and one stylesheet.
+oxlint: pass
+All matched files use Prettier code style!
+eslint: pass
+typecheck: pass
+knip: pass
+ Test Files  190 passed (190)
+      Tests  2111 passed (2111)
+
+ FAIL  |cli| commands/site/tests/create-blueprint.e2e.test.ts > CLI e2e: studio site create --blueprint > creates a site from a Blueprint that installs and activates a theme
+Caused by: HTTP request failed: cURL error 35: Recv failure: Connection reset by peer. Method=GET, URL=https://downloads.wordpress.org/theme/twentytwentyone.latest-stable.zip
+ FAIL  |cli| commands/site/tests/create-blueprint.e2e.test.ts > CLI e2e: studio site create --blueprint > creates a site from a Blueprint that installs and activates a plugin
+Caused by: HTTP request failed: cURL error 35: Recv failure: Connection reset by peer. Method=GET, URL=https://downloads.wordpress.org/plugin/hello-dolly.latest-stable.zip
+ Test Files  1 failed | 10 passed (11)
+      Tests  2 failed | 61 passed (63)
+
+✖ Finalizing package [FAILED: ENOSPC: no space left on device, copyfile '/tmp/electron-packager/tmp-UXZMLg/resources/cli/wp-files/latest/wordpress.zip' -> '/work/apps/studio/out/Studio-linux-arm64/resources/cli/wp-files/latest/wordpress.zip']
+Error: ENOSPC: no space left on device, mkdir '/work/test-results/.playwright-artifacts-16'
+[env] `studio auth status` finds the owner's login from <Studio login file> invalid or expired. Owner: run `studio auth login` in your own Studio (or log in from the Studio app), then run the evals again. Agents cannot log in themselves: `open` is shimmed for them.

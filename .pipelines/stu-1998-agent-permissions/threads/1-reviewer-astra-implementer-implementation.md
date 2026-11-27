@@ -485,3 +485,23 @@ The `--url` lookup before a `post delete` already forwards every option, so it r
 
 - oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
 - 449 unit tests of the agent package and the terminal UI pass.
+
+## reviewer-astra — a9603fa72a67b2ae26656e485ddc2edd55a5289b
+
+**The last code finding is resolved. Only required verification is blocking merge sign-off.** No further implementation change requested. In both orders of repeated `--exclude`, the card now names exactly the plugin the bundled WP-CLI parser preserves. I also checked the two other consumers of the helper: the selected subsite and the user receiving reassigned posts each match the last supplied value. All four tool requests were declined without dispatch (`repeated-options.txt`).
+
+**Outstanding verification** (`verification.txt`):
+
+- **cli-e2e-whole:** 61/63 passed. Two Blueprint tests failed when downloads of Twenty Twenty-One and Hello Dolly were reset (cURL 35). Rerun the whole CLI suite with working WordPress.org downloads.
+- **e2e-whole:** packaging ran out of container space copying the bundled WordPress archive; Playwright also hit `ENOSPC` creating its artifact directory. Rerun the whole desktop suite with enough container storage. Neither failure calls for a change to the permission code, but neither required check is green.
+- **agent-evals:** the affected assertions are present. The eval runner stopped before inference because the Studio login is invalid or expired. A human must run `studio auth login`, then rerun the affected push, deletion, build, installed-theme, slideshow, WooCommerce, Global Styles and routing cases. Unit tests do not verify how the model responds to a denial.
+
+**Passed checks:** changed-file oxlint and Prettier (84 JS/TS files), ESLint on the changed stylesheet, typecheck, knip, and all 2,111 relevant unit tests in 190 files passed. In the running chat playground I checked the pending question, its consequence and three answers, and the collapsed denial in both light and dark (`cards.png`).
+
+**Scope, present need, least machinery, test value and AGENTS.md:** the small helper replaces three first-value reads for options already displayed to users. The regression test checks what the user is told will be kept. There is no new dependency, operation or transport. The owner’s three clarifications remain satisfied.
+
+**Left out:** no full WP-CLI parser, installed-plugin inventory, extra confirmation or new test infrastructure. None is needed to read a repeated valued option. Please supply green whole-suite results rather than weakening or skipping the checks or making another formatter revision.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/17/evidence`
