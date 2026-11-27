@@ -714,7 +714,10 @@ describe( 'pi runtime', () => {
 							const plugin = announced.find( ( { canAlwaysAllow } ) => canAlwaysAllow )!;
 							const site = announced.find( ( { canAlwaysAllow } ) => ! canAlwaysAllow )!;
 							turn.decide( plugin.toolCallId, 'always' );
-							setTimeout( () => turn.decide( site.toolCallId, 'deny' ), 10 );
+							// Once the plugin change is sent, "Always allow" has settled what it settles.
+							void vi
+								.waitFor( () => expect( sent( '/sites/123/plugins/akismet' ) ).toHaveLength( 1 ) )
+								.then( () => turn.decide( site.toolCallId, 'deny' ) );
 						}
 					}
 				);
