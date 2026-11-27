@@ -453,6 +453,8 @@ describe( 'wp_cli', () => {
 			'option delete blogname',
 			'cron event run --due-now',
 			'plugin delete akismet --url=http://localhost:8881/sub/',
+			'db reset --yes --url=http://localhost:8881/sub/',
+			'option delete blogname --url=http://localhost:8881/sub/',
 		] ) {
 			await run( 'wp_cli', { nameOrPath: 'My Site', command } );
 		}
@@ -512,10 +514,21 @@ describe( 'wp_cli', () => {
 				'Run a WP-CLI command on “My Site”?',
 				'Studio can’t tell what this command will change on the site.',
 			],
-			// A multisite network's site that `--url` picks is named by its address.
+			// On a multisite network, what every site shares is named by the Studio site…
 			[
-				'Delete the plugin “akismet” from “localhost:8881/sub”?',
+				'Delete the plugin “akismet” from “My Site”?',
 				'The plugin files will be removed from the site.',
+				'Every site on the network shares these files and will lose them.',
+			],
+			[
+				'Erase the database of “My Site”?',
+				'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.',
+				'Every site on the network shares this database, so every site will be erased.',
+			],
+			// …and what the site `--url` picks owns, by its address.
+			[
+				'Delete the option “blogname” on “localhost:8881/sub”?',
+				'The setting will be permanently deleted — this cannot be undone.',
 			],
 		] );
 		expect( asked[ 0 ] ).toMatchObject( {

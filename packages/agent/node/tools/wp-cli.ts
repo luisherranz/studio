@@ -295,12 +295,13 @@ const KEEP_TRASHED_POSTS =
 	'--exec=WP_CLI::add_wp_hook( "pre_delete_post", function () { return false; } );';
 
 /**
- * The site a command's request names: the Studio site, or the address of the site of a multisite
- * network that the command's `--url` picks, which tells it from the network's other sites.
+ * The address of the site of a multisite network that a command's `--url` picks, without its scheme
+ * or trailing slash: a request names it for what that site owns, such as its posts, to tell it from
+ * the network's other sites.
  */
-function requestSiteName( site: HostSite, args: string[] ): string {
+function networkSiteAddress( args: string[] ): string | undefined {
 	const url = args.find( ( arg ) => isFlag( arg, 'url' ) )?.slice( '--url='.length );
-	return url ? url.replace( /^https?:\/\//, '' ).replace( /\/+$/, '' ) : site.name;
+	return url ? url.replace( /^https?:\/\//, '' ).replace( /\/+$/, '' ) : undefined;
 }
 
 /**
@@ -318,7 +319,7 @@ async function postDeletionRequest(
 		? args.map( ( id ) => String( Number( id ) ) )
 		: [];
 	const targets = [ ...new Set( ids ) ];
-	const siteName = requestSiteName( site, options );
+	const siteName = networkSiteAddress( options ) ?? site.name;
 	const found = targets.length ? await findPermanentDeletes( host, site, targets, options ) : null;
 	if ( ! found ) {
 		return describePostDeletion( targets.length ? targets : args, siteName, null );
@@ -379,7 +380,16 @@ function describePostDeletion(
 
 // The approval request of a command that isn't routine, in words rather than command syntax:
 // what it deletes or changes when Studio recognizes it, otherwise that Studio can't tell.
-function describeCommand( args: string[], siteName: string ): ApprovalAsk {
+function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
+	// On a multisite network, a request names the site `--url` picks by its address for what that site
+	// owns (posts, terms, options…), and the Studio site for what every site shares: plugin and theme
+	// files, the database, and a user deleted from the network. Files and the database say so too.
+	const address = networkSiteAddress( args );
+	const siteName = site.name;
+	const ownSiteName = address ?? site.name;
+	const sharedFiles = address
+		? [ __( 'Every site on the network shares these files and will lose them.' ) ]
+		: [];
 	const words = args.filter( ( arg ) => ! arg.startsWith( '-' ) );
 	const command = words.slice( 0, 2 ).join( ' ' );
 	const names = words.slice( 2 );
@@ -421,7 +431,7 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 						/* translators: 1: comma-separated post IDs, 2: site name */
 						_n( 'Delete post ID %1$s on “%2$s”?', 'Delete post IDs %1$s on “%2$s”?', names.length ),
 						names.join( ', ' ),
-						siteName
+						ownSiteName
 					),
 					_n(
 						'The post will be permanently deleted, skipping the trash — this cannot be undone.',
@@ -437,12 +447,17 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 				sprintf( __( 'Erase the database of “%s”?' ), siteName ),
 				__(
 					'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.'
-				)
+				),
+				...( address
+					? [
+							__( 'Every site on the network shares this database, so every site will be erased.' ),
+					  ]
+					: [] )
 			);
 		case 'site empty':
 			return ask(
 				/* translators: %s: site name */
-				sprintf( __( 'Delete all the content of “%s”?' ), siteName ),
+				sprintf( __( 'Delete all the content of “%s”?' ), ownSiteName ),
 				has( 'uploads' )
 					? __(
 							'All of its posts, pages, comments, terms, and uploaded files will be permanently deleted — this cannot be undone.'
@@ -460,8 +475,12 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 					  )
 					: __( 'The plugin files will be removed from the site.' );
 			if ( has( 'all' ) ) {
-				/* translators: %s: site name */
-				return ask( sprintf( __( 'Delete every plugin on “%s”?' ), siteName ), consequence );
+				return ask(
+					/* translators: %s: site name */
+					sprintf( __( 'Delete every plugin on “%s”?' ), siteName ),
+					consequence,
+					...sharedFiles
+				);
 			}
 			if ( identified ) {
 				return ask(
@@ -475,7 +494,8 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 						quoted( names ),
 						siteName
 					),
-					consequence
+					consequence,
+					...sharedFiles
 				);
 			}
 			break;
@@ -485,7 +505,8 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 				return ask(
 					/* translators: %s: site name */
 					sprintf( __( 'Delete every inactive theme on “%s”?' ), siteName ),
-					__( 'The theme files will be removed from the site.' )
+					__( 'The theme files will be removed from the site.' ),
+					...sharedFiles
 				);
 			}
 			if ( identified ) {
@@ -500,7 +521,8 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 						quoted( names ),
 						siteName
 					),
-					__( 'The theme files will be removed from the site.' )
+					__( 'The theme files will be removed from the site.' ),
+					...sharedFiles
 				);
 			}
 			break;
@@ -516,7 +538,7 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 							names.length
 						),
 						quoted( names ),
-						siteName
+						has( 'network' ) ? siteName : ownSiteName
 					),
 					_n(
 						'The user will be permanently deleted — this cannot be undone.',
@@ -543,7 +565,7 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 							terms.length
 						),
 						quoted( terms ),
-						siteName
+						ownSiteName
 					),
 					_n(
 						'The term will be permanently deleted and removed from its posts — this cannot be undone.',
@@ -564,7 +586,7 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 							names.length
 						),
 						names.join( ', ' ),
-						siteName
+						ownSiteName
 					),
 					has( 'force' )
 						? _n(
@@ -591,7 +613,7 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 							names.length
 						),
 						quoted( names ),
-						siteName
+						ownSiteName
 					),
 					_n(
 						'The menu will be permanently deleted with its items — this cannot be undone.',
@@ -612,7 +634,7 @@ function describeCommand( args: string[], siteName: string ): ApprovalAsk {
 							names.length
 						),
 						quoted( names ),
-						siteName
+						ownSiteName
 					),
 					_n(
 						'The setting will be permanently deleted — this cannot be undone.',
@@ -669,7 +691,7 @@ export const runWpCliTool = defineTool(
 					wpCliArgs.filter( ( arg ) => arg.startsWith( '-' ) )
 				);
 			} else if ( ! isRoutineCommand( wpCliArgs ) ) {
-				request = describeCommand( wpCliArgs, requestSiteName( site, wpCliArgs ) );
+				request = describeCommand( wpCliArgs, site );
 			}
 			const notRun = request && ( await context.askApproval( request ) );
 			if ( notRun ) {
