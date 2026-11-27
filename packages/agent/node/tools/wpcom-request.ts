@@ -158,11 +158,26 @@ async function resolveRequestBody(
 	return mergeBodyFiles( host, body, bodyFiles );
 }
 
+// What a deletion removes, when the path names it.
+interface DeletedObject {
+	type: 'post' | 'page' | 'media' | 'comment' | 'user';
+	id: string;
+}
+
 // The change a request makes that asks for approval first.
 type LiveChange =
-	| { kind: 'delete' }
+	| { kind: 'delete'; object?: DeletedObject }
+	| { kind: 'delete-site' }
 	| { kind: 'install' | 'activate' | 'deactivate' | 'remove'; plugin?: string }
 	| { kind: 'switch-theme'; theme: string };
+
+const DELETED_OBJECT_TYPES: Record< string, DeletedObject[ 'type' ] > = {
+	posts: 'post',
+	pages: 'page',
+	media: 'media',
+	comments: 'comment',
+	users: 'user',
+};
 
 function pluginName( value: unknown ): string | undefined {
 	if ( typeof value !== 'string' || ! value ) {
@@ -175,69 +190,120 @@ function pluginName( value: unknown ): string | undefined {
 	}
 }
 
+// A boolean REST parameter as WordPress reads it: "false", "0", and "" are false.
+function restBoolean( value: unknown ): boolean {
+	return typeof value === 'string'
+		? ! [ 'false', '0', '' ].includes( value.toLowerCase() )
+		: Boolean( value );
+}
+
 /**
- * The change a request makes to the site, when it asks for approval: any `DELETE`, and a `POST`
- * or `PUT` that installs, activates, deactivates, or removes a plugin, or switches the theme,
- * in the v1.1 or the `wp/v2` API. `path` is the one sent, compared without its API namespace,
- * inline query, or trailing slash.
+ * The parameters a request sends, wherever it puts them: the path's inline query, `query`, and the
+ * body. WordPress reads each of them, the body first.
  */
-function findLiveChange(
-	method: string,
+function sentParams(
 	fullPath: string,
+	query: Record< string, unknown > | undefined,
 	body: Record< string, unknown > | undefined
-): LiveChange | undefined {
-	if ( method === 'DELETE' ) {
-		return { kind: 'delete' };
-	}
-	if ( ! body ) {
-		return undefined;
-	}
-	const sitePath = fullPath
+): Record< string, unknown > {
+	const inline = fullPath.includes( '?' ) ? fullPath.slice( fullPath.indexOf( '?' ) + 1 ) : '';
+	return { ...Object.fromEntries( new URLSearchParams( inline ) ), ...query, ...body };
+}
+
+// The path a request sends, without its API namespace, inline query, or trailing slash.
+const normalizePath = ( fullPath: string ) =>
+	fullPath
 		.split( '?' )[ 0 ]
 		.replace( /^\/(?:wp|wpcom|rest)\/v[\d.]+(?=\/)/, '' )
 		.replace( /\/+$/, '' );
-	const [ , resource, rest ] =
-		sitePath.match( /^\/sites\/[^/]+\/(plugins|themes)(?:\/(.+))?$/ ) ?? [];
+
+/**
+ * The change a request makes, when it asks for approval: any deletion, whether sent as `DELETE`,
+ * as `_method=DELETE`, or as the v1.1 API's `POST …/delete`, and a `POST` or `PUT` that installs,
+ * activates, deactivates, or removes a plugin, or switches the theme, in the v1.1 or the `wp/v2` API.
+ */
+function findLiveChange(
+	method: string,
+	sitePath: string,
+	params: Record< string, unknown >
+): LiveChange | undefined {
+	const override = typeof params._method === 'string' ? params._method.toUpperCase() : undefined;
+	const deletes = method === 'DELETE' || override === 'DELETE' || /(^|\/)delete$/.test( sitePath );
+	const [ , resource, rest ] = sitePath.match( /^\/sites\/[^/]+\/([^/]+)(?:\/(.+))?$/ ) ?? [];
+	if ( resource === 'plugins' && deletes ) {
+		return { kind: 'remove', plugin: pluginName( rest?.replace( /(^|\/)delete$/, '' ) ) };
+	}
+	if ( deletes ) {
+		if ( resource === 'delete' && ! rest ) {
+			return { kind: 'delete-site' };
+		}
+		const type = DELETED_OBJECT_TYPES[ resource ?? '' ];
+		const id = rest?.split( '/' )[ 0 ];
+		return { kind: 'delete', object: type && id && id !== 'delete' ? { type, id } : undefined };
+	}
+	if ( method !== 'POST' && method !== 'PUT' ) {
+		return undefined;
+	}
 	if ( resource === 'themes' ) {
-		return rest === 'mine' && 'theme' in body
-			? { kind: 'switch-theme', theme: String( body.theme ) }
+		return rest === 'mine' && 'theme' in params
+			? { kind: 'switch-theme', theme: String( params.theme ) }
 			: undefined;
 	}
 	if ( resource !== 'plugins' ) {
 		return undefined;
 	}
 	if ( ! rest ) {
-		return { kind: 'install', plugin: pluginName( body.slug ) };
+		return { kind: 'install', plugin: pluginName( params.slug ) };
 	}
 	if ( rest.endsWith( '/install' ) ) {
 		return { kind: 'install', plugin: pluginName( rest.slice( 0, -'/install'.length ) ) };
 	}
-	if ( rest.endsWith( '/delete' ) ) {
-		return { kind: 'remove', plugin: pluginName( rest.slice( 0, -'/delete'.length ) ) };
-	}
 	// v1.1 sets `active`; `wp/v2` sets `status` to "active", "network-active", or "inactive".
-	if ( 'active' in body || 'status' in body ) {
-		const active = 'active' in body ? Boolean( body.active ) : body.status !== 'inactive';
+	if ( 'active' in params || 'status' in params ) {
+		const active = 'active' in params ? restBoolean( params.active ) : params.status !== 'inactive';
 		return { kind: active ? 'activate' : 'deactivate', plugin: pluginName( rest ) };
 	}
 	return undefined;
 }
 
-// The site's name from its connection to a local site; otherwise from WordPress.com, or its ID.
-async function findSiteName( host: StudioAgentHost, siteId: number ): Promise< string > {
+const hostOf = ( value: string ) => value.replace( /^https?:\/\//, '' ).replace( /\/+$/, '' );
+
+// A site's name from its connection to a local site; otherwise from WordPress.com, or as `site` names it.
+async function findSiteName( host: StudioAgentHost, site: string ): Promise< string > {
 	const connected = ( await getRemoteSites( 'wpcom' ).catch( () => [] ) ).find(
-		( remote ) => String( remote.id ) === String( siteId )
+		( remote ) => String( remote.id ) === site || hostOf( remote.url ) === site
 	);
 	if ( connected ) {
 		return connected.name;
 	}
 	const found = ( await host.wpcom
-		.request( 'GET', `/sites/${ siteId }`, { fields: 'name' } )
+		.request( 'GET', `/sites/${ encodeURIComponent( site ) }`, { fields: 'name' } )
 		.catch( () => undefined ) ) as { name?: unknown } | undefined;
-	return typeof found?.name === 'string' && found.name ? found.name : String( siteId );
+	return typeof found?.name === 'string' && found.name ? found.name : site;
 }
 
-function describeLiveChange( change: LiveChange, site: string ): ApprovalAsk {
+function describeDeletedObject( object: DeletedObject, site: string ): string {
+	switch ( object.type ) {
+		case 'post':
+			/* translators: 1: post ID, 2: site name */
+			return sprintf( __( 'Delete post ID %1$s from “%2$s”?' ), object.id, site );
+		case 'page':
+			/* translators: 1: page ID, 2: site name */
+			return sprintf( __( 'Delete page ID %1$s from “%2$s”?' ), object.id, site );
+		case 'media':
+			/* translators: 1: media item ID, 2: site name */
+			return sprintf( __( 'Delete media item ID %1$s from “%2$s”?' ), object.id, site );
+		case 'comment':
+			/* translators: 1: comment ID, 2: site name */
+			return sprintf( __( 'Delete comment ID %1$s from “%2$s”?' ), object.id, site );
+		case 'user':
+			/* translators: 1: user ID, 2: site name */
+			return sprintf( __( 'Delete user ID %1$s from “%2$s”?' ), object.id, site );
+	}
+}
+
+// `site` is the name of the site the request addresses, or undefined when it addresses none.
+function describeLiveChange( change: LiveChange, site: string | undefined ): ApprovalAsk {
 	const request = ( title: string, consequence: string ): ApprovalAsk => ( {
 		title,
 		consequences: [ consequence ],
@@ -245,14 +311,30 @@ function describeLiveChange( change: LiveChange, site: string ): ApprovalAsk {
 		approvedLabel: __( 'Live site change approved' ),
 		deniedLabel: __( 'Live site change denied' ),
 	} );
+	if ( site === undefined ) {
+		return request(
+			__( 'Delete from your WordPress.com account?' ),
+			__(
+				'This changes your WordPress.com account right away, and Studio can’t tell whether what it deletes can be restored.'
+			)
+		);
+	}
 	switch ( change.kind ) {
 		case 'delete':
 			return request(
-				/* translators: %s: site name */
-				sprintf( __( 'Delete content from “%s”?' ), site ),
+				change.object
+					? describeDeletedObject( change.object, site )
+					: /* translators: %s: site name */
+					  sprintf( __( 'Delete content from “%s”?' ), site ),
 				__(
 					'This changes the live site right away, and Studio can’t tell whether what it deletes can be restored.'
 				)
+			);
+		case 'delete-site':
+			return request(
+				/* translators: %s: site name */
+				sprintf( __( 'Delete the WordPress.com site “%s”?' ), site ),
+				__( 'The site and everything on it will be deleted — this cannot be undone.' )
 			);
 		case 'switch-theme':
 			return request(
@@ -283,9 +365,12 @@ function describeLiveChange( change: LiveChange, site: string ): ApprovalAsk {
 			);
 		case 'remove':
 			return request(
-				/* translators: 1: plugin name, 2: site name */
-				sprintf( __( 'Delete the plugin “%1$s” from “%2$s”?' ), change.plugin ?? '', site ),
-				__( 'Its files will be removed from the live site.' )
+				change.plugin
+					? /* translators: 1: plugin name, 2: site name */
+					  sprintf( __( 'Delete the plugin “%1$s” from “%2$s”?' ), change.plugin, site )
+					: /* translators: %s: site name */
+					  sprintf( __( 'Delete plugins from “%s”?' ), site ),
+				__( 'The plugin files will be removed from the live site.' )
 			);
 	}
 }
@@ -375,10 +460,13 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 				const body = hasBody
 					? await resolveRequestBody( host, args.body, args.bodyFile, args.bodyFiles )
 					: undefined;
-				const change = findLiveChange( method, fullPath, body );
+				const sitePath = normalizePath( fullPath );
+				const change = findLiveChange( method, sitePath, sentParams( fullPath, args.query, body ) );
 				if ( change ) {
+					// The site the path addresses, which an absolute path names itself.
+					const site = sitePath.match( /^\/sites\/([^/]+)/ )?.[ 1 ];
 					const notRun = await askApproval(
-						describeLiveChange( change, await findSiteName( host, args.siteId ) )
+						describeLiveChange( change, site && ( await findSiteName( host, site ) ) )
 					);
 					if ( notRun ) {
 						return notRun;

@@ -144,6 +144,24 @@ describe( 'wpcom_request', () => {
 				'a plugin removal (v1.1)',
 				{ method: 'POST', path: '/plugins/akismet/delete', apiNamespace: '' },
 			],
+			[ 'a post deletion (v1.1)', { method: 'POST', path: '/posts/12/delete', apiNamespace: '' } ],
+			[ 'a media deletion (v1.1)', { method: 'POST', path: '/media/7/delete', apiNamespace: '' } ],
+			[
+				'a theme deletion (v1.1)',
+				{ method: 'POST', path: '/themes/twentytwenty/delete', apiNamespace: '' },
+			],
+			[
+				'a deletion sent as `_method`',
+				{ method: 'POST', path: '/posts/12', query: { _method: 'DELETE' } },
+			],
+			[
+				'a plugin deactivation in the query (wp/v2)',
+				{ method: 'POST', path: '/plugins/akismet/akismet', query: { status: 'inactive' } },
+			],
+			[
+				'a plugin deactivation in the path’s query (wp/v2)',
+				{ method: 'POST', path: '/plugins/akismet/akismet?status=inactive' },
+			],
 			[
 				'a theme switch',
 				{
@@ -197,6 +215,36 @@ describe( 'wpcom_request', () => {
 
 			expect( asked ).toHaveLength( 0 );
 			expect( host.wpcom.request ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		it( 'names what a request deletes or changes, on the site its path addresses', async () => {
+			vi.mocked( host.wpcom.request ).mockImplementation( async ( _method, requestPath ) =>
+				requestPath === '/sites/456' ? { name: 'Other Site' } : {}
+			);
+
+			for ( const args of [
+				{ method: 'DELETE', path: '/posts/12' },
+				{ method: 'POST', path: '/media/7/delete', apiNamespace: '' },
+				{ method: 'POST', path: '/plugins/akismet%2Fakismet/delete', apiNamespace: '' },
+				{ method: 'DELETE', path: '/plugins/akismet/akismet' },
+				{ method: 'POST', path: '/plugins/akismet', body: { active: 'false' }, apiNamespace: '' },
+				{ method: 'POST', path: '!/sites/456/plugins/jetpack/install', apiNamespace: '' },
+				{ method: 'POST', path: '!/sites/123/delete', apiNamespace: '' },
+				{ method: 'DELETE', path: '!/me/connections/5', apiNamespace: '' },
+			] ) {
+				await send( args );
+			}
+
+			expect( asked.map( ( request ) => request.title ) ).toEqual( [
+				'Delete post ID 12 from “123”?',
+				'Delete media item ID 7 from “123”?',
+				'Delete the plugin “akismet” from “123”?',
+				'Delete the plugin “akismet” from “123”?',
+				'Deactivate the plugin “akismet” on “123”?',
+				'Install the plugin “jetpack” on “Other Site”?',
+				'Delete the WordPress.com site “123”?',
+				'Delete from your WordPress.com account?',
+			] );
 		} );
 
 		it( 'names the live site, looking it up on WordPress.com when Studio has no record of it', async () => {
