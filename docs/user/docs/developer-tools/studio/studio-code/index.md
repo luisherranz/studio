@@ -146,7 +146,7 @@ When the agent edits a block theme’s template, template part, or styles that y
 In the desktop app, the request appears in the chat in place of the action, with a question such as **Delete site “My Fresh Website”?** and what the action will do. In the terminal, the same question appears as a list. Answer:
 
 - **Yes, go ahead** to run the action.
-- **Always allow** to run it and stop asking for that kind of action, in every chat, in the desktop app and in the terminal. Deleting a site doesn’t offer it.
+- **Always allow** to run it and stop asking for that kind of action, in every chat, in the desktop app and in the terminal. Deleting a site, local or on WordPress.com, doesn’t offer it.
 - **No, stop** to cancel the action.
 
 Pressing Esc on the request, stopping the reply, quitting `studio code`, or closing the desktop app’s window answers **No, stop**. While a request waits, you can’t type in the chat box. In the terminal, no answer is chosen when the list appears: press ↓ or ↑ to choose one, then Enter.
