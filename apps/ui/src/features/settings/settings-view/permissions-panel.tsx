@@ -1,5 +1,6 @@
 import { getAlwaysAllowableTools } from '@studio/agent/protocol/approvals';
 import { __ } from '@wordpress/i18n';
+import { useConnector } from '@/data/core';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SettingsGroup, SettingsLoadState, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
@@ -9,6 +10,7 @@ import styles from './style.module.css';
  * "Always allow" and the terminal's `/permissions` change too.
  */
 export function PermissionsPanel() {
+	const connector = useConnector();
 	const { data, isError, refetch } = useUserPreferences();
 	const save = useSaveUserPreferences();
 	if ( ! data ) {
@@ -39,12 +41,21 @@ export function PermissionsPanel() {
 							label={ label }
 							value={ allowed.includes( toolName ) ? 'always' : 'ask' }
 							options={ options }
-							onChange={ ( value ) => {
-								const others = allowed.filter( ( name ) => name !== toolName );
-								save.mutate( {
-									alwaysAllowedTools: value === 'always' ? [ ...others, toolName ] : others,
-								} );
-							} }
+							onChange={ ( value ) =>
+								// The list as stored now: a request's "Always allow" or `/permissions` may
+								// have changed it while Settings stayed open, without a refetch.
+								void connector
+									.getUserPreferences()
+									.catch( () => data )
+									.then( ( stored ) => {
+										const others = ( stored.alwaysAllowedTools ?? [] ).filter(
+											( name ) => name !== toolName
+										);
+										save.mutate( {
+											alwaysAllowedTools: value === 'always' ? [ ...others, toolName ] : others,
+										} );
+									} )
+							}
 						/>
 					</SettingsRow>
 				) ) }

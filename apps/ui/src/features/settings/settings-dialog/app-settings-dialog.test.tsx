@@ -172,6 +172,24 @@ describe( 'WordPress Studio settings', () => {
 		);
 	} );
 
+	it( 'keeps a choice made elsewhere while Permissions is open when the user changes another', async () => {
+		const { connector } = await setup( {
+			section: 'permissions',
+			preferences: { alwaysAllowedTools: [ 'site_push', 'site_pull' ] },
+		} );
+		await screen.findByRole( 'group', { name: 'Agent permissions' } );
+		// `/permissions` in a terminal beside the open Settings sets pulling back to Ask.
+		await connector.setUserPreferences( { alwaysAllowedTools: [ 'site_push' ] } );
+
+		await choose( 'Import backups into sites', 'Always allow' );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenLastCalledWith(
+				{ alwaysAllowedTools: [ 'site_push', 'site_import' ] },
+				undefined
+			)
+		);
+	} );
+
 	it( 'shows no Permissions on a Studio whose agent asks for no approval', async () => {
 		await setup( {
 			overrides: {
