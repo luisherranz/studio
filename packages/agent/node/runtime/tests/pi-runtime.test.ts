@@ -614,6 +614,16 @@ describe( 'pi runtime', () => {
 			] );
 		} );
 
+		it( 'runs an action only on an explicit yes', async () => {
+			const { results, settled } = await runCalls( [ deleteSite ], ( request, turn ) =>
+				turn.decide( request.toolCallId, 'yes' as never )
+			);
+
+			expect( host.sites.delete ).not.toHaveBeenCalled();
+			expect( text( results[ 0 ] ) ).toMatch( /^Not run: the user declined/ );
+			expect( settled ).toEqual( [ [ 'call-0', 'deny' ] ] );
+		} );
+
 		it( 'runs the turn’s other pending calls of a tool the user always allows, and stores it', async () => {
 			const deletePreview = ( host: string ): Call => [ 'preview_delete', { host } ];
 			const announced: string[] = [];

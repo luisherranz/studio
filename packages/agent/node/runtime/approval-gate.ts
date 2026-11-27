@@ -87,7 +87,8 @@ export function createApprovalGate( session: SessionManager, approvals?: TurnApp
 			return;
 		}
 		if ( decision !== 'always' || ! waiting.request.canAlwaysAllow ) {
-			settle( toolCallId, decision === 'always' ? 'approve' : decision );
+			// Only an explicit yes runs the action.
+			settle( toolCallId, decision === 'always' || decision === 'approve' ? 'approve' : 'deny' );
 			return;
 		}
 		const { toolName } = waiting.request;
