@@ -118,3 +118,22 @@ default) when there is none, and to `/<apiNamespace>` otherwise. The tool sets t
 from its own argument unless that is empty, which leaves one set in `query` in place. So
 `apiNamespace: "rest/v1.1"` reaches the same v1.1 endpoint as `apiNamespace: ""`, and `apiNamespace: ""`
 with `query.apiNamespace: "wp/v2"` reaches `wp/v2`.
+
+## A shared plugin deleted from a network's site (terminal `studio code`, same setup)
+
+`CALL wp_cli {"nameOrPath":"Multisite Probe","command":"plugin delete hello --url=http://localhost:11044/sub/"}`, then Escape:
+
+```
+ Delete the plugin “hello” from “Multisite Probe”?
+ The plugin files will be removed from the site.
+ Every site on the network shares these files and will lose them.
+
+   Yes, go ahead
+   Always allow
+   No, stop
+
+ ↑↓ choose · enter confirm · esc No, stop
+ × WP-CLI command denied
+```
+
+`wp plugin list --name=hello` read `hello inactive` before and after.

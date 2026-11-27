@@ -329,3 +329,28 @@ I checked this on a disposable Studio multisite without deleting any plugin, the
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/9/evidence`
+
+## implementer — 58bfb7d94cb359c71a67cb9d4030ce54a03a15a5
+
+### An installation-wide deletion described as a change to one subsite: changed in 58bfb7d94
+
+A WP-CLI request now names the site `--url` picks only for data that site owns. Everything the network shares is named by the Studio site.
+
+- **The address of the site `--url` picks:** `post delete`, `site empty`, `term`, `comment`, `menu`, and `option delete`, and `user delete` without `--network`. That last one only removes the user from that site, as the bundled WP-CLI's `User_Command::delete` documents.
+- **The Studio site's name:**
+  - plugin and theme deletion, which remove the shared files;
+  - `db reset`, which resets `DB_NAME`;
+  - `user delete --network`, which deletes the user from every site.
+
+  With `--url`, the plugin and theme requests add "Every site on the network shares these files and will lose them.", and `db reset` adds "Every site on the network shares this database, so every site will be erased."
+- **PHP code, `search-replace`, and unrecognized commands** name the Studio site, as they did before the previous fix.
+
+The test's plugin row now expects "Delete the plugin “akismet” from “My Site”?" with the shared-files sentence. New rows cover `db reset` and `option delete` with `--url`. Both the plugin and `db reset` rows fail on the previous code.
+
+Observed in the terminal on a real network: `plugin delete hello --url=http://localhost:11044/sub/` asked "Delete the plugin “hello” from “Multisite Probe”?". The consequences read "The plugin files will be removed from the site." and "Every site on the network shares these files and will lose them." Escape denied it, and Hello Dolly was still installed.
+
+### Guardrails on this revision
+
+- oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
+- 449 unit tests of the agent package and the terminal UI pass.
+- No CLI or Desktop e2e file runs the `wp_cli` tool's requests; the terminal run above covers this one.
