@@ -70,8 +70,10 @@ export interface HarnessTranscript {
 	textSegments: string[];
 	questions: Array< { question: string; options: string[]; answer: string } >;
 	// The approval requests the agent's actions raised, in order, with the answer each got.
-	// `afterQuestions` counts the questions the agent asked before it.
+	// `toolCallId` is the call a request gated, and `afterQuestions` counts the questions the
+	// agent asked before it.
 	approvals: Array< {
+		toolCallId: string;
 		toolName: string;
 		title: string;
 		consequences: string[];

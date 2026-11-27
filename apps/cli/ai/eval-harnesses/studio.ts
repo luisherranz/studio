@@ -206,6 +206,7 @@ export async function runStudioConversation(
 						getApprovalAnswers( request ).find( ( candidate ) => candidate.label === label ) ??
 						getApprovalAnswers( request ).find( ( candidate ) => candidate.decision === 'deny' )!;
 					approvals.push( {
+						toolCallId: request.toolCallId,
 						toolName: request.toolName,
 						title: request.title,
 						consequences: request.consequences,
