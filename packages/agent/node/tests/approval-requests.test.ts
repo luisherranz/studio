@@ -141,6 +141,14 @@ describe( 'site tools', () => {
 			url: 'https://staging-myprod.wpcomstaging.com',
 			isStaging: true,
 		} );
+		await rememberRemoteSite( 'wpcom', fakeSite.id, {
+			...fakeRemoteSite,
+			id: 333,
+			name: 'My Pressable Site',
+			url: 'https://dev-mysite.mystagingwebsite.com',
+			isPressable: true,
+			environmentType: 'development',
+		} );
 		await rememberRemoteSite( 'spacefast', fakeSite.id, {
 			id: 'spc_1',
 			name: 'My Space',
@@ -155,6 +163,7 @@ describe( 'site tools', () => {
 			nameOrPath: 'My Site',
 			remoteSite: 'https://staging-myprod.wpcomstaging.com',
 		} );
+		await run( 'site_push', { nameOrPath: 'My Site', remoteSite: 'wpcom:333' } );
 		await run( 'site_push', { nameOrPath: 'My Site', remoteSite: 'spacefast:spc_1' } );
 
 		expect(
@@ -180,6 +189,13 @@ describe( 'site tools', () => {
 				deniedLabel: 'Pull from WordPress.com denied',
 			},
 			{
+				title: 'Push “My Site” to “My Pressable Site” (development)?',
+				consequences: [
+					'This will overwrite “My Pressable Site” (development) with your local site.',
+				],
+				deniedLabel: 'Push to WordPress.com denied',
+			},
+			{
 				title: 'Push “My Site” to “My Space”?',
 				consequences: [ 'This will replace what “My Space” shows with a copy of your local site.' ],
 				deniedLabel: 'Push to Spacefast denied',
@@ -187,18 +203,21 @@ describe( 'site tools', () => {
 		] );
 	} );
 
-	it( 'looks up a WordPress.com site Studio has no record of, and names it as given when that fails', async () => {
+	it( 'looks up a WordPress.com site Studio has no record of, naming no environment it can’t tell, and names it as given when that fails', async () => {
 		vi.mocked( host.wpcom.request ).mockResolvedValueOnce( {
 			name: 'Found Site',
 			is_wpcom_staging_site: false,
 		} );
 
 		await run( 'site_push', { nameOrPath: 'My Site', remoteSite: '999' } );
+		vi.mocked( host.wpcom.request ).mockResolvedValueOnce( { name: 'Unflagged Site' } );
+		await run( 'site_push', { nameOrPath: 'My Site', remoteSite: '998' } );
 		vi.mocked( host.wpcom.request ).mockRejectedValueOnce( new Error( 'Unknown blog' ) );
 		await run( 'site_push', { nameOrPath: 'My Site', remoteSite: 'https://other.example.com' } );
 
 		expect( asked.map( ( request ) => request.title ) ).toEqual( [
 			'Push “My Site” to “Found Site” (production)?',
+			'Push “My Site” to “Unflagged Site”?',
 			'Push “My Site” to “https://other.example.com”?',
 		] );
 	} );

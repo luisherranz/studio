@@ -1,5 +1,6 @@
 import { getRemoteSites } from '@studio/common/lib/remote-sites';
 import { getProvider, parseRemoteSite, type SitesProviderId } from '@studio/providers';
+import { wpcomEnvironment } from '@studio/providers/wpcom';
 import { __, sprintf } from '@wordpress/i18n';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 
@@ -7,8 +8,8 @@ import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 interface RemoteTarget {
 	provider: SitesProviderId;
 	name: string;
-	// Set for WordPress.com and Pressable sites.
-	environment?: 'production' | 'staging';
+	// Set for WordPress.com and Pressable sites whose environment is known.
+	environment?: ReturnType< typeof wpcomEnvironment >;
 }
 
 const hostOf = ( value: string ) => value.replace( /^https?:\/\//, '' ).replace( /\/+$/, '' );
@@ -33,23 +34,36 @@ export async function findRemoteTarget(
 		return {
 			provider,
 			name: connection.name,
-			environment:
-				'isStaging' in connection ? ( connection.isStaging ? 'staging' : 'production' ) : undefined,
+			environment: 'isStaging' in connection ? wpcomEnvironment( connection ) : undefined,
 		};
 	}
 	if ( provider === 'wpcom' ) {
 		const found = ( await host.wpcom
 			.request( 'GET', `/sites/${ encodeURIComponent( hostOf( identifier ) ) }`, {
-				fields: 'name,is_wpcom_staging_site',
+				fields: 'name,is_wpcom_staging_site,hosting_provider_guess,environment_type',
 			} )
 			.catch( () => undefined ) ) as
-			| { name?: unknown; is_wpcom_staging_site?: unknown }
+			| {
+					name?: unknown;
+					is_wpcom_staging_site?: unknown;
+					hosting_provider_guess?: unknown;
+					environment_type?: unknown;
+			  }
 			| undefined;
 		if ( typeof found?.name === 'string' && found.name ) {
+			const isStaging = found.is_wpcom_staging_site;
 			return {
 				provider,
 				name: found.name,
-				environment: found.is_wpcom_staging_site === true ? 'staging' : 'production',
+				environment:
+					typeof isStaging === 'boolean'
+						? wpcomEnvironment( {
+								isStaging,
+								isPressable: found.hosting_provider_guess === 'pressable',
+								environmentType:
+									typeof found.environment_type === 'string' ? found.environment_type : null,
+						  } )
+						: undefined,
 			};
 		}
 	}
@@ -61,6 +75,10 @@ export function formatRemoteTarget( target: RemoteTarget ): string {
 	if ( target.environment === 'staging' ) {
 		/* translators: %s: name of a remote site */
 		return sprintf( __( '“%s” (staging)' ), target.name );
+	}
+	if ( target.environment === 'development' ) {
+		/* translators: %s: name of a remote site */
+		return sprintf( __( '“%s” (development)' ), target.name );
 	}
 	if ( target.environment === 'production' ) {
 		/* translators: %s: name of a remote site */

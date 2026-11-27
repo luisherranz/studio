@@ -129,15 +129,21 @@ export function wpcomSiteIssue( site: SyncSite, direction: 'push' | 'pull' ): st
 	}
 }
 
-function wpcomEnvironmentLabel( site: SyncSite ): string {
-	const environment =
-		site.isPressable &&
+// A site's environment: Pressable names its staging and development sites in their
+// environment type, WordPress.com flags its staging sites.
+export function wpcomEnvironment(
+	site: Pick< SyncSite, 'isPressable' | 'isStaging' | 'environmentType' >
+): 'production' | 'staging' | 'development' {
+	return site.isPressable &&
 		( site.environmentType === 'staging' || site.environmentType === 'development' )
-			? site.environmentType
-			: site.isStaging
-			? 'staging'
-			: 'production';
-	switch ( environment ) {
+		? site.environmentType
+		: site.isStaging
+		? 'staging'
+		: 'production';
+}
+
+function wpcomEnvironmentLabel( site: SyncSite ): string {
+	switch ( wpcomEnvironment( site ) ) {
 		case 'staging':
 			return __( 'Staging' );
 		case 'development':

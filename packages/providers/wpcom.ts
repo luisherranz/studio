@@ -9,4 +9,5 @@ export {
 	type SyncOption,
 	type SyncSite,
 	type SyncSupport,
+	wpcomEnvironment,
 } from './wpcom/sites/site';
