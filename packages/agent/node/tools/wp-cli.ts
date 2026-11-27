@@ -261,17 +261,22 @@ function trashedPostIds( args: string[] ): string[] | undefined {
  * instead of moving them to the trash, as `wp_delete_post` decides: posts and pages already in the
  * trash, and every one when the site keeps no trash (`EMPTY_TRASH_DAYS` is 0). Other post types
  * are left alone. Null when Studio can't tell.
+ *
+ * `options` are the command's, so the lookup reads the WordPress the command changes: WP-CLI's
+ * global options, such as `--url`, which picks a site of a multisite network. An option `eval`
+ * doesn't take fails the lookup, so the command asks.
  */
 async function findPermanentDeletes(
 	host: StudioAgentHost,
 	site: HostSite,
-	ids: string[]
+	ids: string[],
+	options: string[]
 ): Promise< string[] | null > {
 	const php = `echo wp_json_encode( array_values( array_filter( [ ${ ids.join(
 		', '
 	) } ], function ( $id ) { $post = get_post( $id ); return $post && in_array( $post->post_type, [ 'post', 'page' ], true ) && ( 'trash' === $post->post_status || ! EMPTY_TRASH_DAYS ); } ) ) );`;
 	try {
-		const { exitCode, stdout } = await host.sites.wpCli( site, [ 'eval', php ] );
+		const { exitCode, stdout } = await host.sites.wpCli( site, [ 'eval', php, ...options ] );
 		const permanent: unknown =
 			exitCode === 0 ? JSON.parse( stdout.trim().split( '\n' ).pop() ?? '' ) : null;
 		return Array.isArray( permanent ) ? permanent.map( String ) : null;
@@ -281,20 +286,21 @@ async function findPermanentDeletes(
 }
 
 /**
- * The approval request of a `post delete` without `--force`, or none when it moves every post it
- * targets to the trash. WordPress reads each ID as a decimal number (`010` is post 10), and a post
- * the command names twice is deleted for good the second time.
+ * The approval request of a `post delete` without `--force` (`args`, its IDs, and `options`), or
+ * none when it moves every post it targets to the trash. WordPress reads each ID as a decimal number
+ * (`010` is post 10), and a post the command names twice is deleted for good the second time.
  */
 async function postDeletionRequest(
 	host: StudioAgentHost,
 	site: HostSite,
-	args: string[]
+	args: string[],
+	options: string[]
 ): Promise< ApprovalAsk | undefined > {
 	const ids = args.every( ( id ) => /^\d+$/.test( id ) )
 		? args.map( ( id ) => String( Number( id ) ) )
 		: [];
 	const targets = [ ...new Set( ids ) ];
-	const found = targets.length ? await findPermanentDeletes( host, site, targets ) : null;
+	const found = targets.length ? await findPermanentDeletes( host, site, targets, options ) : null;
 	if ( ! found ) {
 		return describePostDeletion( targets.length ? targets : args, site, null );
 	}
@@ -637,7 +643,12 @@ export const runWpCliTool = defineTool(
 			const postIds = trashedPostIds( wpCliArgs );
 			let request: ApprovalAsk | undefined;
 			if ( postIds ) {
-				request = await postDeletionRequest( context.host, site, postIds );
+				request = await postDeletionRequest(
+					context.host,
+					site,
+					postIds,
+					wpCliArgs.filter( ( arg ) => arg.startsWith( '-' ) )
+				);
 			} else if ( ! isRoutineCommand( wpCliArgs ) ) {
 				request = describeCommand( wpCliArgs, site );
 			}

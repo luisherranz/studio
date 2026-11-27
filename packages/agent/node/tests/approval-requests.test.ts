@@ -324,38 +324,96 @@ describe( 'wp_cli', () => {
 		] );
 	} );
 
-	it( 'asks before deleting a post it names twice, which the second time deletes for good, and reads IDs as WordPress does', async () => {
-		vi.mocked( host.sites.wpCli ).mockImplementation( async ( _site, args ) => ( {
-			exitCode: 0,
-			stdout: args[ 0 ] === 'eval' ? '[]' : 'Success: Trashed post 8.',
-			stderr: '',
-		} ) );
+	describe( 'post delete without --force, on posts kept by a WP-CLI double', () => {
+		type Posts = Record< number, 'publish' | 'trash' >;
 
-		await run( 'wp_cli', { nameOrPath: 'My Site', command: 'post delete 5 6 5' } );
-		await run( 'wp_cli', { nameOrPath: 'My Site', command: 'post delete 08 8' } );
-		await run( 'wp_cli', { nameOrPath: 'My Site', command: 'post delete 010' } );
+		/**
+		 * Stands in for WP-CLI on a multisite network whose sites hold `posts`, keyed by `--url`
+		 * (`main` without it): the lookup reports the posts in the trash among those it names, and
+		 * `post delete` trashes a published post and deletes a trashed one for good, as
+		 * `wp_delete_post` does.
+		 */
+		function fakeWpCli( sites: Record< string, Posts > ) {
+			vi.mocked( host.sites.wpCli ).mockImplementation( async ( _site, args ) => {
+				const url = args.find( ( arg ) => arg.startsWith( '--url=' ) )?.slice( '--url='.length );
+				const posts = sites[ url ?? 'main' ];
+				if ( args[ 0 ] === 'eval' ) {
+					const ids = args[ 1 ]
+						.match( /\[([\d,\s]*)\]/ )![ 1 ]
+						.split( ',' )
+						.map( Number );
+					const trashed = ids.filter( ( id ) => posts[ id ] === 'trash' );
+					return { exitCode: 0, stdout: JSON.stringify( trashed ), stderr: '' };
+				}
+				const lines: string[] = [];
+				for ( const id of args.slice( 2 ).filter( ( arg ) => ! arg.startsWith( '-' ) ) ) {
+					const post = Number( id );
+					if ( posts[ post ] === 'publish' ) {
+						posts[ post ] = 'trash';
+						lines.push( `Success: Trashed post ${ post }.` );
+					} else if ( posts[ post ] === 'trash' ) {
+						delete posts[ post ];
+						lines.push( `Success: Deleted post ${ post }.` );
+					} else {
+						lines.push( `Warning: Failed deleting post ${ post }.` );
+					}
+				}
+				const failed = lines.some( ( line ) => line.startsWith( 'Warning' ) );
+				return { exitCode: failed ? 1 : 0, stdout: lines.join( '\n' ), stderr: '' };
+			} );
+		}
 
-		const calls = vi.mocked( host.sites.wpCli ).mock.calls.map( ( [ , args ] ) => args );
-		expect( calls.filter( ( args ) => args[ 0 ] === 'post' ) ).toEqual( [
-			[ 'post', 'delete', '010' ],
-		] );
-		// The site is asked about each post once, by the number WordPress reads.
-		expect(
-			calls
-				.filter( ( args ) => args[ 0 ] === 'eval' )
-				.map( ( args ) => args[ 1 ].match( /\[ ([^\]]*) \]/ )![ 1 ] )
-		).toEqual( [ '5, 6', '8', '10' ] );
-		expect( asked.map( ( { title, consequences } ) => [ title, ...consequences ] ) ).toEqual( [
-			[
-				'Delete post IDs 5, 6 on “My Site”?',
-				'Post ID 5 will be permanently deleted, not moved to the trash — this cannot be undone.',
-				'The other posts will move to the trash.',
-			],
-			[
-				'Delete post ID 8 on “My Site”?',
-				'The post will be permanently deleted, not moved to the trash — this cannot be undone.',
-			],
-		] );
+		const questions = () => asked.map( ( { title, consequences } ) => [ title, ...consequences ] );
+
+		it( 'asks before deleting a post it names twice, which the second time deletes for good, and reads IDs as WordPress does', async () => {
+			const posts: Posts = { 5: 'publish', 6: 'publish', 8: 'publish', 10: 'trash' };
+			fakeWpCli( { main: posts } );
+
+			await run( 'wp_cli', { nameOrPath: 'My Site', command: 'post delete 5 6 5' } );
+			await run( 'wp_cli', { nameOrPath: 'My Site', command: 'post delete 08 8' } );
+			await run( 'wp_cli', { nameOrPath: 'My Site', command: 'post delete 010' } );
+
+			expect( posts ).toEqual( { 5: 'publish', 6: 'publish', 8: 'publish', 10: 'trash' } );
+			expect( questions() ).toEqual( [
+				[
+					'Delete post IDs 5, 6 on “My Site”?',
+					'Post ID 5 will be permanently deleted, not moved to the trash — this cannot be undone.',
+					'The other posts will move to the trash.',
+				],
+				[
+					'Delete post ID 8 on “My Site”?',
+					'The post will be permanently deleted, not moved to the trash — this cannot be undone.',
+				],
+				[
+					'Delete post ID 10 on “My Site”?',
+					'The post will be permanently deleted, not moved to the trash — this cannot be undone.',
+				],
+			] );
+		} );
+
+		it( 'judges the posts of the multisite site the command addresses', async () => {
+			const sites: Record< string, Posts > = {
+				main: { 1: 'publish' },
+				'http://localhost:8881/sub/': { 1: 'trash' },
+			};
+			fakeWpCli( sites );
+
+			await run( 'wp_cli', {
+				nameOrPath: 'My Site',
+				command: 'post delete 1 --url=http://localhost:8881/sub/',
+			} );
+
+			expect( sites ).toEqual( {
+				main: { 1: 'publish' },
+				'http://localhost:8881/sub/': { 1: 'trash' },
+			} );
+			expect( questions() ).toEqual( [
+				[
+					'Delete post ID 1 on “My Site”?',
+					'The post will be permanently deleted, not moved to the trash — this cannot be undone.',
+				],
+			] );
+		} );
 	} );
 
 	it( 'words requests as concrete questions, never as command syntax', async () => {
