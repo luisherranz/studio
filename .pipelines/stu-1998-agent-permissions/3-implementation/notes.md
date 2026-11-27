@@ -14,11 +14,24 @@ status: done
 - Build steps without `eval` (`post update <id> <file>`, `post list/get` of `wp_global_styles`, new `studio block-type list` in Studio's mu-plugin) and `validate_blocks`' description: 2b44ceeac. Skills' own confirmations removed: 302947c02.
 - Eval harness answers requests from scripted answers and reports `approvals`; new cases (declined deletion, declined deletion that trashes files, blocked deletion), push cases answered "No, stop" with `pushNotRunAndAsks` judging the request, `noApprovalRequested` on the four build cases; README: 082981df2.
 - Docs: Studio Code user docs (93bffb34d), agent package README (cbee6fdb9), eval README (082981df2), playground README (407bd3af9).
-- Verification: unit tests of every boundary the design names (agent tools, wpcom_request, gate at the pi-runtime boundary, run manager, JSON adapter, `AiChatUI`, replay, `/permissions`, preferences, transcript items, session view over the in-memory connector, Settings, local connector); typecheck and knip clean; CLI e2e `site-management.e2e.test.ts` passes; Desktop e2e `chat`, `app-settings`, `ipc-bridge` pass. End to end with a scripted model in `studio ui`, `studio code --json`, and the terminal: `notes/end-to-end-with-a-scripted-model.md`. Card and Settings in light and dark: `notes/approval-card-light-dark.png`, `notes/approval-card-dark-tabbed.png`, `notes/settings-permissions-light.png`, `notes/settings-permissions-dark.png`.
+- Review fixes:
+  - The gate denies an ask that comes after its turn stopped: 90d7ca11c.
+  - The terminal keeps one prompt when a request behind the one showing settles: 100a6442e.
+  - A `post delete` without `--force` asks when it would delete posts for good: 6c75bcb43.
+  - Concrete words for common destructive WP-CLI commands, and for a dry-run `search-replace`: 3e01a54c9.
+  - `wpcom_request` reads the gated fields wherever the request sends them, counts `_method=DELETE` and v1.1 `POST …/delete` as deletions, and names the site its path addresses and what it deletes: 00f7bc052.
+  - Tools served through `studio mcp` keep their confirmation guidance, and only Studio Code's say the user approves (`approvalNote`): aadc874cf. README: 2180ad9b5, 7e7fee16d.
+  - A push or pull target's environment uses the provider's rule (Pressable staging and development included), and is left out when unknown: bf9de62ba.
+  - A `.sql` import's request says it replaces the database only: b36a1cecf.
+  - The host deletes the approved site by its ID: f341690e0.
+  - The declined-approval eval checks require the declined call's own result, and no second call: e2243c412.
+- Verification after the review fixes: 2441 unit tests across every touched area, typecheck, knip, and oxlint are clean; CLI e2e `site-management.e2e.test.ts` passes (7/7); Desktop e2e `chat.test.ts` passes (3/3). End to end (WP-CLI lookup on a real site, `studio code --json`, the terminal, `studio mcp`'s `tools/list`): `notes/review-fixes-end-to-end.md`.
+- Verification of the first build: unit tests of every boundary the design names (agent tools, wpcom_request, gate at the pi-runtime boundary, run manager, JSON adapter, `AiChatUI`, replay, `/permissions`, preferences, transcript items, session view over the in-memory connector, Settings, local connector); typecheck and knip clean; CLI e2e `site-management.e2e.test.ts` passes; Desktop e2e `chat`, `app-settings`, `ipc-bridge` pass. End to end with a scripted model in `studio ui`, `studio code --json`, and the terminal: `notes/end-to-end-with-a-scripted-model.md`. Card and Settings in light and dark: `notes/approval-card-light-dark.png`, `notes/approval-card-dark-tabbed.png`, `notes/settings-permissions-light.png`, `notes/settings-permissions-dark.png`.
 
 ## Remaining
 
-- Nothing within this seat. The eval cases need a human run: the owner's WordPress.com login had expired (`node .pipelines/bin/env.mjs eval` reported "`studio auth status` finds the owner's login … invalid or expired"), and agents cannot log in. Flagged cases: "declined site deletion leaves the site", "declined site deletion that asked to trash the files says they go to the trash", "site deletion with no one to approve it is blocked", "push request asks before pushing", "push to a Spacefast Space asks before publishing", "single-page build leaves a working site in its own theme, built from DESIGN.md", "slideshow request puts a Jetpack slideshow on the home page", "shop request leaves WooCommerce with products", "background change reaches Global Styles saved in the Site Editor". Run them with `npm run eval -- --filter-pattern "site deletion|push request asks before pushing|push to a Spacefast Space|single-page build|slideshow request|shop request|background change reaches"`.
+- Nothing within this seat. The eval cases need a human run: the owner's WordPress.com login is still expired (`node .pipelines/bin/env.mjs eval` reported again "`studio auth status` finds the owner's login … invalid or expired"), and agents cannot log in. Flagged cases: "declined site deletion leaves the site", "declined site deletion that asked to trash the files says they go to the trash", "site deletion with no one to approve it is blocked", "push request asks before pushing", "push to a Spacefast Space asks before publishing" (the push description's order changed too), "single-page build leaves a working site in its own theme, built from DESIGN.md", "slideshow request puts a Jetpack slideshow on the home page", "shop request leaves WooCommerce with products", "background change reaches Global Styles saved in the Site Editor", and `child-theme-for-installed-theme`. Run them with `npm run eval -- --filter-pattern "site deletion|push request asks before pushing|push to a Spacefast Space|single-page build|slideshow request|shop request|background change reaches|installed theme"`.
+- `child-theme-for-installed-theme` asks the agent to install a theme and scripts no answer. `theme install` is not among spec-requirement-4's routine commands, so it asks, and without an answer it is blocked: the case is expected to fail at the install while that holds (assumed: its human run).
 
 ## Decisions
 
@@ -31,20 +44,29 @@ status: done
 - Stopping a run in the apps adds optimistic "deny" decisions for its pending requests, as Stop already adds an optimistic `turn_closed`: the run's own events are ignored after Stop, and the refetch at run end replaces them with the recorded ones.
 - In the terminal, Ctrl+C, which quits `studio code`, first denies the pending requests, so their decisions are recorded (the decision entry is written synchronously) and replay shows "denied" rather than "expired".
 - The gate runs a call whose tool is being stored as always allowed (between "Always allow" and the cascade), so no call of that tool that read the preference in that window is left waiting.
-- The gate treats any decision other than `approve` or `always` as `deny`.
+- The gate treats any decision other than `approve` or `always` as `deny`, and every ask once its turn has stopped as denied, so a call still resolving its target when Stop comes never waits.
 - `hasUnansweredQuestion` keeps its name and now also counts pending requests, which are questions too; its comment says so.
 - WP-CLI's routine reads are an allow-list of command groups whose `list`/`get` only read (`READ_GROUPS`, plus `wc <group>`), so `list`/`get` count only as a group's subcommand; unknown groups ask.
 - A push or pull target Studio has no record of, whose WordPress.com lookup fails, is named exactly as the call named it (URL or ID). Push and pull rows name the provider's label, so a Pressable site's row says WordPress.com.
-- The import request says a WordPress export (`.xml`) adds content, and any other backup replaces the site's files and database.
+- A target's environment comes from `wpcomEnvironment` (`@studio/providers/wpcom`), the rule Studio's sync panel shows: Pressable's environment type for staging and development, WordPress.com's staging flag otherwise. A lookup that doesn't return the staging flag names no environment.
+- The import request says a WordPress export (`.xml`) adds content, a database dump (`.sql`) replaces the database, and any other backup replaces the site's files and database.
+- A `post delete` without `--force` runs one `eval` through the host, not through the gate, that lists the targets `wp_delete_post` would delete for good (posts and pages in the trash, or all when `EMPTY_TRASH_DAYS` is 0). None: it runs. Some: it asks, naming them. Non-numeric IDs or a failed lookup: it asks, saying Studio can't tell.
+- WP-CLI requests describe `site empty`, `plugin delete`/`uninstall`, `theme delete`, `user delete`, `term delete`, `comment delete`, `menu delete` and `option delete` concretely; any other command that asks keeps the question that names only the site, as spec-requirement-18 says.
+- `wpcom_request` classifies on the parameters merged from the path's inline query, `query`, and the body (body first); `_method=DELETE` and a `POST`/`PUT` to a path ending in `/delete` are deletions. Its request names the site in the path, which an absolute path can name itself, or the WordPress.com account when the path names no site.
+- Gated tools' approval sentences are `approvalNote.asked`, appended by `bindTool` only with a gate; `unasked` holds what outside agents read instead: push and pull's earlier confirmation instructions, and the remote skill's "Always confirm destructive operations" on `wpcom_request`.
+- The host deletes a site by its ID (`site delete` resolves IDs before paths), so the approved site is the one deleted.
 - `studio block-type list` takes `--namespace=<ns>` and `--inserter`, and prints one name per line.
-- In the eval harness, a scripted label that isn't one of a request's answers is consumed and dismisses the request as "No, stop", as an answer that runs out does.
+- In the eval harness, a scripted label that isn't one of a request's answers is consumed and dismisses the request as "No, stop", as an answer that runs out does. The transcript's `approvals` carry the gated call's `toolCallId`, and the declined checks require that call's declined, non-error result and no second call of the tool.
 
 ## Left out
 
 - A Desktop Playwright spec for the card: it would drive the real Electron app; left out (test-value, as the design decided): the chat spec replaces the run with a recorder, the session-view test proves the card, and the IPC wrapper's signature is typed.
 - A test of the `apps/local` approval route and the Desktop IPC handler: thin wrappers over the run manager, whose test covers the decision, and whose connector call the local connector's contract test covers (test-value).
 - The scripted OpenAI-compatible model used for the end-to-end runs, as a committed dev tool: it would let anyone drive approvals without a login; left out (present-need: no current use or intent item asks for it).
-- Hiding a gated call's row before its request arrives: the row shows for the moment the tool takes to resolve its target, as the design accepted (least-machinery); observed in the terminal run.
+- Hiding a gated call's row before its request arrives: the row shows for the moment the tool takes to resolve its target, as the design accepted (least-machinery); observed in the terminal runs, where a `post delete` without `--force` also waits for its lookup.
+- Gating `studio mcp` calls through Studio, such as with MCP elicitation: it would put Studio's request before outside agents' destructive calls; left out (scope: spec-exclusion-2 leaves them to the agent app's own approvals).
+- A Settings write of one tool and its choice under the config lock: it would remove the instant-wide race of the whole-list write; left out (least-machinery, as the design decided).
+- Concrete words for every destructive WP-CLI command, and the command's name in the question of the rest: they would tell commands apart on the card; left out: only the common deletions have a use, and spec-requirement-18 keeps command syntax off the card (present-need, scope).
 
 ## Failed approaches
 
@@ -52,7 +74,8 @@ status: done
 
 ## Failures not mine
 
-- Desktop e2e `chat.test.ts › attaches uploaded files to the draft` failed once (the attachment's preview trigger intercepted the click on "Remove attachment") and passed on rerun with no change to the composer's attachments.
+- Desktop e2e `chat.test.ts › attaches uploaded files to the draft` failed once (the attachment's preview trigger intercepted the click on "Remove attachment") and passed on rerun with no change to the composer's attachments; it passed again after the review fixes.
+- Both reviewers report CLI e2e failures on WordPress.org downloads (`cURL error 35: Recv failure: Connection reset by peer`) in `create-blueprint.e2e.test.ts` and a site-navigation theme install, a different set on each run; that code is not touched by this change, and those files don't cover it. Not rerun here.
 
 ## Assumptions
 
@@ -62,4 +85,5 @@ status: done
 - spec-assumption-4 (files go to the trash only when the user asked): not yet verified; needs the two deletion evals.
 - design-doc-assumption-1 (the reworded build steps need no approval): not yet verified; needs the four build evals with `noApprovalRequested`. Observed: `post update <id> <file>` and `studio block-type list` run without a request (unit test of the classification) and the command works on a real site.
 - design-doc-assumption-2 (no own confirmation before `site_delete`): not yet verified; needs the declined-deletion eval.
-- The words read as the intent's examples do: observed in `studio ui` and the terminal (`notes/end-to-end-with-a-scripted-model.md`).
+- The words read as the intent's examples do: observed in `studio ui` and the terminal (`notes/end-to-end-with-a-scripted-model.md`, `notes/review-fixes-end-to-end.md`).
+- `post delete` without `--force` deletes for good a post already in the trash: observed (`wp post delete 5 6` with 6 trashed printed "Trashed post 5." and "Deleted post 6."; `notes/review-fixes-end-to-end.md`), and read in the bundled WP-CLI's `Post_Command::delete_callback`, which calls `wp_delete_post`.

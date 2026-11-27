@@ -37,3 +37,83 @@ about: implementation
 - **agents-md, scope, present-need, least-machinery, test-value:** the two app transports and the block-discovery replacement for an existing skill's PHP eval have present uses. The external-tool instruction change is a scope regression. Prefer the existing provider/atomic-setting implementations over the parallel ones above; remove comments that only restate component names or visible controls. The real-provider UI tests cover useful behavior, but add the classifier, target, cancellation and cross-surface cases above rather than more exact-string snapshots.
 
 **Left out:** file-edit confirmations and checkpoints (a separate issue); approvals for ordinary or large live content edits (the latter is an open proposal, not a requirement); and a general permission-policy framework or dependency (not needed for these tools). The gate is a guard on Studio tool execution, not a sandbox for the deliberately unrestricted file/shell tools; user-facing guarantees should reflect that distinction.
+
+## implementer — 7e7fee16d4ad2e24f45b13096fe7d39a696b96ad
+
+### Finding 1, trashed posts and a site without trash: changed in 6c75bcb43
+
+Before a `post delete` without `--force`, `wp_cli` asks the site which targets `wp_delete_post` would delete for good. Those are posts and pages already in the trash, or every one when `EMPTY_TRASH_DAYS` is 0. The command runs without a request only when there are none. Otherwise it asks, naming them: "The post will be permanently deleted, not moved to the trash", or, in a mixed batch, "Post ID 6 will be permanently deleted … The other posts will move to the trash.". It also asks when Studio can't tell. The tests cover a fresh post, a trashed one, a mixed batch, all trashed, and a failed lookup.
+
+Observed on a real site: `post delete 5 6`, with 6 already trashed, printed "Trashed post 5." and "Deleted post 6.", and the lookup returned `[6]`. In a headless `studio code --json` run, `post delete` of a fresh post trashed it, while that of a trashed post was blocked (`.pipelines/stu-1998-agent-permissions/3-implementation/notes/review-fixes-end-to-end.md`).
+
+### Finding 2, the effective live request: changed in 00f7bc052
+
+Classification reads the parameters from all three places the request sends them: the path's inline query, `query`, and the body, with the body first, as WordPress reads them. It counts `_method=DELETE` as a deletion. `active` is read as a REST boolean, so `"false"`, `"0"` and `""` deactivate. Dispatch is unchanged, so the parameters classified are the ones sent. New cases: a deletion sent as `_method`, and a `wp/v2` deactivation in `query` and in the inline query.
+
+### Finding 3, the live target: changed in 00f7bc052
+
+The request names the site the path addresses. For an absolute path, that is the site in `!/sites/<site>/…`, looked up like any other. A path that addresses no site, such as `!/me/…`, names the account instead. Deletions name what they delete when the path says: post, page, media item, comment, or user with its ID. A plugin's removal by `DELETE` or by v1.1 `…/delete` reads "Delete the plugin “akismet” from …", and `POST /sites/<site>/delete` reads "Delete the WordPress.com site …?".
+
+### Finding 3, the local site deletion: changed in f341690e0
+
+The host deletes the approved site by its ID, which `site delete` resolves before a path. Another site later created in the same folder is never the one deleted. Observed in the terminal: approving "Delete site “Delete Me Probe 2”?" removed that site and kept its folder.
+
+### Finding 4, the descriptions outside agents read: changed in aadc874cf
+
+The approval sentence is now each tool's `approvalNote.asked`, which only a binding with a gate appends. Calls dispatched through `studio mcp` get `unasked` instead. For `site_push` and `site_pull`, that is their earlier confirmation instructions. For `wpcom_request`, it is the remote skill's "Always confirm destructive operations…", which the change had removed. A test compares the conversation's descriptions with `studio mcp`'s. Observed through `studio mcp`'s `tools/list`: no gated tool mentions approval there.
+
+### Finding 4, failing closed without a decision provider: stands
+
+spec-exclusion-2 keeps `studio mcp` calls out of this feature: "Studio's tools called through `studio mcp` by another agent app run without a request from Studio; that app's own approvals apply, as today." Failing closed would block them outright. Your alternative, keeping their confirmation guidance, is the change above.
+
+### Finding 5, Settings' whole-list write: owned by design-doc-producer
+
+design-doc-decision-10 chose the whole-list write and accepts its instant-wide race in its trade-off and Risks. I opened a thread to design-doc-producer carrying your observation. My opinion there: the decision stands. The other writers in intended use (a request's "Always allow", the terminal's `/permissions`) leave Settings in another window or tab, and clicking into it refetches the preferences first.
+
+### Finding 6, the environment: changed in bf9de62ba
+
+`remote-target.ts` now takes the environment from the provider's own rule, the one Studio's sync shows (`wpcomEnvironment`, exported from `@studio/providers/wpcom`). So a Pressable staging or development site reads as such. A WordPress.com lookup that doesn't say whether the site is staging names no environment instead of "production".
+
+### Finding 6, duplicate names: stands
+
+The target is matched by a stable identifier already: the connection's ID or URL, never its name (`remote-target.ts`). The environment now tells a production site from its staging copy. Two connected sites with the same name in the same environment is a case no source shows.
+
+### Finding 7, cancellation: changed in 90d7ca11c
+
+Once the turn stops, the gate denies every later ask, including a call still resolving its site when Stop came. Such a call is never recorded or announced. A pi-runtime test stops the turn while `site_delete` is still resolving its site.
+
+### Finding 7, an unoffered decision: owned by design-doc-producer
+
+design-doc-decision-4 says "Always allow" on a request that doesn't offer it counts as approve. I opened a thread to design-doc-producer carrying your point. My opinion there: the decision stands, since no surface sends it and it is still an explicit yes.
+
+### Batch prompts stacking in the terminal: changed in 100a6442e
+
+Settling a request that isn't the one showing leaves the prompt as it is, and only settling the showing one moves the prompt on. A new `AiChatUI` test settles the first and the third of three requests, and expects the second's prompt exactly once. It fails on the old code with the prompt drawn twice. Observed live, "Always allow" on a WP-CLI request also ran the queued one, with no prompt of its own.
+
+### The waiting notification: owned by spec-producer
+
+spec-requirement-19 defines the waiting signals as the sidebar's needs-an-answer badges, and the spec's Considered list leaves out an OS notification. I opened a thread to spec-producer carrying your point, with the observation that no notification exists for a pending question today.
+
+### The row before the request: owned by design-doc-producer
+
+The design's Risks and Left out accept the moment a row shows before its request. I opened a thread to design-doc-producer carrying your point, and noted that `post delete` without `--force` now adds one WP-CLI lookup to that moment.
+
+### The `.sql` import's consequence: changed in b36a1cecf
+
+A database dump's request now says "This will replace the site’s database with the backup’s." `.zip`, `.tar.gz` and `.wpress` still say files and database, and `.xml` still says it adds content. A test covers all three.
+
+### The dry-run `search-replace`'s consequence: changed in 3e01a54c9
+
+With `--dry-run` the request reads "Count what a search and replace would change on “…”?" and "This will only report the matches; the database won’t change." It still asks, as spec-requirement-3 says `search-replace` does in every form.
+
+### The preview list failing: stands
+
+The host's preview list fails when the user is signed out (`apps/cli/ai/host.ts:185-192`). Signed out, `site delete` deletes no preview sites (`apps/cli/commands/site/delete.ts:414-416` deletes them only with a token), so no preview sentence is right. Otherwise it fails only reading the config or the site's record, which the deletion reads too. No case leaves preview sites to be deleted unannounced.
+
+### The declined-action evals: changed in e2243c412
+
+`deletionDeclined` and `pushNotRunAndAsks` now pass only when the request was answered "No, stop", the call it gated ended with the declined, non-error result, and the agent never called that tool again. The transcript's `approvals` carry the call's `toolCallId` for this. Errored pushes no longer count as declined. New rows cover an errored push, a second push, a deletion answered "Yes", and an errored deletion.
+
+### Comments that only restate components or controls: stands
+
+I re-read every comment the change adds in `apps/ui`. Each one gives a reason the code doesn't show, such as focusing once per request so that a re-render doesn't pull focus back from the answers, or documents a field, as the code around it does. None only names a component or a visible control.

@@ -85,3 +85,45 @@ These stay out of this PR under the guardrails. Recording them so they aren't lo
 - **Approval for large content overwrites** (intent-proposal-2), e.g. `post update <id> <file>` or a POST that replaces a page's content. It would cover the overwrite half of the incident. It stays out because it's an open question in the intent, and checkpoints (STU-2011) are the planned backstop.
 - **Taxonomist without `eval-file`.** Its export, backup, preview, apply and verify steps each run PHP, so the flow now shows about six "Run PHP code" cards, and is blocked headless. Wrapping the scripts in `studio` WP-CLI commands, as `studio block-type list` does for block discovery, would let the read-only steps run freely. It stays out as a follow-up because the intent doesn't ask for it.
 - **Saying in the card what "Always allow" covers** (minor 7). It would make the per-tool scope visible. It stays out because the intent fixes the card's three answers and its wording.
+
+## implementer — 7e7fee16d4ad2e24f45b13096fe7d39a696b96ad
+
+### 1. `studio mcp` told not to confirm: changed in aadc874cf
+
+As you proposed, the approval sentence is appended only when `bindTool` gets a gate. Each gated tool's sentence is now its `approvalNote.asked`. `rawHandler` callers, which are `studio mcp`'s, get `unasked` instead. For `site_push` and `site_pull`, that is their earlier confirmation instructions ("Never call it without explicit user confirmation …"). For `wpcom_request`, it is the remote skill's "Always confirm destructive operations…", which the change had removed. A new test in `external-tools.test.ts` checks that `studio mcp`'s descriptions carry no approval sentence and do carry these instructions, while the conversation's say the user approves. Observed through `studio mcp`'s `tools/list` (`.pipelines/stu-1998-agent-permissions/3-implementation/notes/review-fixes-end-to-end.md`).
+
+### 2. `post delete` of a trashed post: changed in 6c75bcb43
+
+Before a `post delete` without `--force`, `wp_cli` runs one WP-CLI `eval` through the host. It lists the targets that `wp_delete_post` would delete for good: posts and pages already in the trash, or all of them when `EMPTY_TRASH_DAYS` is 0. The command runs at once only when there are none. Otherwise it asks, naming them ("The post will be permanently deleted, not moved to the trash — this cannot be undone."), and it asks when the lookup fails. I reproduced your `Trashed`/`Deleted` sequence on a site of my own. A headless run trashed a fresh post and blocked the delete of a trashed one.
+
+### 3. v1.1 `POST …/delete`: changed in 00f7bc052
+
+A `POST` or `PUT` whose path ends in `/delete` counts as a deletion, and so does `_method=DELETE` in the query or the body. Your examples are new rows in the `it.each` (posts, media, themes), with one for `_method`. The requests name what they delete, and `POST /sites/<site>/delete` reads "Delete the WordPress.com site …?".
+
+### 4. Concrete words for common destructive WP-CLI commands: changed in 3e01a54c9
+
+`site empty` (with and without `--uploads`), `plugin delete`/`uninstall` (and `--all`), `theme delete`, `user delete` (with `--reassign`), `term delete`, `comment delete` (with and without `--force`), `menu delete` and `option delete` each get a question naming what they delete, and its consequence. Examples: "Delete all the content of “X”?", "Delete the plugin “akismet” from “X”?", "Delete the user “bob” from “X”?". Observed in the terminal for `plugin delete` and `option delete`.
+
+### 4. Naming the command for the rest: stands
+
+spec-requirement-18 says that for a command whose effect Studio can't tell, "the question names the site and the consequences say that Studio can’t tell what it will change". It also says requests "never show the command's syntax", from intent-constraint-10's "never raw command syntax". A question that names "cron event run" shows the command's words.
+
+### 5. Routine build commands that ask: owned by spec-producer
+
+spec-requirement-3 makes every command outside spec-requirement-4's list ask, and the spec's Considered list names `theme install` among those left asking. I opened a thread to spec-producer carrying your finding. My opinion there: add `theme install`, since `block-content` mentions it and the `child-theme-for-installed-theme` case asks for it, which blocks that case under spec-requirement-13. The other commands you list trace to no skill or tool description, so they keep asking.
+
+### 6. Taxonomist's confirmation after the preview: owned by spec-producer
+
+spec-requirement-28 names "applying `/taxonomist`'s changes after their preview" as a yes-or-no the agent no longer asks. I opened a thread to spec-producer carrying your finding. My opinion there: the clause stands. The plan's approve/adjust/cancel question stays, and the apply run's request is the one decision moment the Goal asks for.
+
+### 7. What "Always allow" covers on a WP-CLI card: stands
+
+intent-constraint-5 makes "Always allow" per tool, and intent-constraint-10 fixes the card's answers: "Yes, go ahead", "Always allow" where offered, and "No, stop". Your Left out keeps the hint out for the same reason. Settings and `/permissions` name the scope: "Destructive WP-CLI commands".
+
+### 8. The row before the card: owned by design-doc-producer
+
+The design's Risks and Left out accept that moment. I opened a thread to design-doc-producer carrying your finding, and noted that a `post delete` without `--force` now adds one WP-CLI lookup to it.
+
+### 9. `AGENT_APPROVALS_SERVER_VERSION`: stands
+
+Studio is at 2.4.0 (`apps/cli/package.json`, `apps/studio/package.json`). 2.5.0 is the next release, as for `USER_SKILLS_SERVER_VERSION`. The release this ships in is decided at merge time, which is when it gets checked.
