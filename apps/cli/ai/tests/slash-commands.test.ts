@@ -1,5 +1,9 @@
 import { isAutomatticianFromToken, readAuthToken } from '@studio/common/lib/auth-token';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
+import {
+	readAlwaysAllowedTools,
+	setToolAlwaysAllowed,
+} from '@studio/common/lib/user-settings/user-preferences';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_CHAT_SLASH_COMMANDS, type SlashCommandContext } from 'cli/ai/slash-commands';
 
@@ -420,5 +424,40 @@ describe( '/connect and /disconnect', () => {
 		await command( 'disconnect' ).handler!( '/disconnect wpcom', ctx );
 		expect( logout ).toHaveBeenCalled();
 		expect( ctx.maybeAutoSwitchProvider ).toHaveBeenCalledTimes( 2 );
+	} );
+} );
+
+describe( '/permissions', () => {
+	const permissions = AI_CHAT_SLASH_COMMANDS.find( ( c ) => c.name === 'permissions' )!;
+
+	it( 'lists the actions that ask with their setting, and stores a switch for every Studio app', async () => {
+		await setToolAlwaysAllowed( 'site_push', true );
+		const askUser = vi
+			.fn()
+			.mockResolvedValueOnce( { 0: 'Import backups into sites' } )
+			.mockResolvedValueOnce( { 0: 'Always allow' } );
+		const showInfo = vi.fn();
+		const ctx = { ui: { askUser, showInfo } } as unknown as SlashCommandContext;
+
+		await permissions.handler!( '/permissions', ctx );
+
+		expect( showInfo ).toHaveBeenCalledWith(
+			expect.stringContaining( 'Deleting a site always asks' )
+		);
+		const [ [ listed ] ] = askUser.mock.calls[ 0 ];
+		expect(
+			listed.options.map( ( option: { label: string; description: string } ) => [
+				option.label,
+				option.description,
+			] )
+		).toEqual( [
+			[ 'Delete preview sites', 'Ask' ],
+			[ 'Push sites', 'Always allow' ],
+			[ 'Pull sites', 'Ask' ],
+			[ 'Import backups into sites', 'Ask' ],
+			[ 'Destructive WP-CLI commands', 'Ask' ],
+			[ 'Destructive changes to live WordPress.com sites', 'Ask' ],
+		] );
+		expect( await readAlwaysAllowedTools() ).toEqual( [ 'site_push', 'site_import' ] );
 	} );
 } );

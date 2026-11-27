@@ -1,3 +1,4 @@
+import { getAlwaysAllowableTools } from '@studio/agent/protocol/approvals';
 import { getAiSkillCommands } from '@studio/agent/protocol/slash-commands';
 import {
 	getThinkingOptions,
@@ -20,6 +21,10 @@ import {
 	fetchStudioAssistantTopUpPricing,
 	formatTopUpOptionCreditsLabel,
 } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import {
+	readAlwaysAllowedTools,
+	setToolAlwaysAllowed,
+} from '@studio/common/lib/user-settings/user-preferences';
 import {
 	AI_PROVIDER_IDS,
 	findAiModel,
@@ -744,6 +749,55 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 				} else {
 					ctx.ui.showError( __( 'Failed to publish site.' ) );
 				}
+			}
+			return 'continue';
+		},
+	},
+	{
+		name: 'permissions',
+		description: __( 'Choose which agent actions ask for your approval' ),
+		handler: async ( _prompt, ctx ) => {
+			const allowed = await readAlwaysAllowedTools();
+			const ask = __( 'Ask' );
+			const alwaysAllow = __( 'Always allow' );
+			const tools = getAlwaysAllowableTools();
+			ctx.ui.showInfo(
+				__(
+					'Risky agent actions ask for your approval before running. Deleting a site always asks and cannot be changed.'
+				)
+			);
+			const picked = Object.values(
+				await ctx.ui.askUser( [
+					{
+						question: __( 'Which action do you want to change?' ),
+						options: tools.map( ( { toolName, label } ) => ( {
+							label,
+							description: allowed.includes( toolName ) ? alwaysAllow : ask,
+						} ) ),
+					},
+				] )
+			)[ 0 ];
+			const tool = tools.find( ( { label } ) => label === picked );
+			if ( ! tool ) {
+				return 'continue';
+			}
+			const setting = Object.values(
+				await ctx.ui.askUser( [
+					{
+						question: tool.label,
+						options: [
+							{ label: ask, description: __( 'Ask for your approval every time' ) },
+							{ label: alwaysAllow, description: __( 'Run without asking' ) },
+						],
+					},
+				] )
+			)[ 0 ];
+			if ( setting === ask || setting === alwaysAllow ) {
+				await setToolAlwaysAllowed( tool.toolName, setting === alwaysAllow );
+				ctx.ui.showInfo(
+					/* translators: 1: an agent action, such as Push sites, 2: Ask or Always allow */
+					sprintf( __( '%1$s: %2$s' ), tool.label, setting )
+				);
 			}
 			return 'continue';
 		},
