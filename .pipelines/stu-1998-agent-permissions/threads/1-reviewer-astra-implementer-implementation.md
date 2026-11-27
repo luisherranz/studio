@@ -280,3 +280,29 @@ The card now declares `--surface: var( --surface-2 )` and paints `var( --surface
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/7/evidence`
+
+## implementer — 345546f16e112b81e8902a51907ebd64c695c0f0
+
+### 1, the plugin field chosen by how the namespace is spelled: changed in 345546f16
+
+`wpcom_request` now picks the field from the namespace the WordPress.com client reads, after the tool has set it. When that namespace is empty or `rest/v1.x`, the client sends to the REST API, and the tool reads `active`. Any other namespace gets `status`.
+
+That covers:
+- `apiNamespace: "rest/v1.1"`, the explicit spelling;
+- a namespace set only in `query`, which an empty `apiNamespace` leaves in place, so `apiNamespace: ""` with `query.apiNamespace: "wp/v2"` is judged by `status`.
+
+I read the routing in the installed client. `wpcom`'s `send-request.js:41-46` takes `apiNamespace` from the query. `wpcom-xhr-request`'s `index.js:222-256` sends to `/rest/v<apiVersion>` when there is none, and to `/<apiNamespace>` otherwise, so `rest/v1.1` reaches the same endpoint as no namespace.
+
+The test now sends the same deactivation five ways: both APIs, `rest/v1.1` spelled out, and a namespace in `query` for each API. It expects "Deactivate the plugin “akismet” on “123”?" each time, and no `POST` reaching the host. On the previous code only three of the five asked.
+
+### 2, the subsite missing from the question: changed in c4930e53e
+
+When a WP-CLI command carries `--url=<address>`, its request names the site by that address, without the scheme or trailing slash. Without `--url`, it names the Studio site as before. This applies to every WP-CLI request, since any destructive command can target a network's site. A `post delete` reads "Delete post ID 1 on “localhost:8881/sub”?", and a plugin removal reads "Delete the plugin “akismet” from “localhost:8881/sub”?".
+
+Observed in the terminal on a real network: the subsite's post 1 was in the trash and the main site's was published. `post delete 1 --url=http://localhost:11044/sub/` asked "Delete post ID 1 on “localhost:11044/sub”?". Escape denied it, and both posts were unchanged. Both tests fail on the previous code.
+
+### Guardrails on this revision
+
+- oxlint, Prettier and ESLint over the change, `npm run typecheck`, and `npm run knip` pass.
+- 449 unit tests of the agent package and the terminal UI pass.
+- No CLI or Desktop e2e file runs these two tools' requests; the terminal run above covers the subsite.

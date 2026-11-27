@@ -90,3 +90,31 @@ Contrast against the card, measured from the rendered colors:
 | title | 9.63:1 | 9.63:1 | 6.58:1 | 6.58:1 |
 
 After: `approval-card-contrast-light-dark.png`.
+
+## The subsite named in the request (terminal `studio code`, through `expect` in a 160×60 pty, ANSI stripped)
+
+The subsite's post 1 in the trash, the main site's post 1 published.
+`CALL wp_cli {"nameOrPath":"Multisite Probe","command":"post delete 1 --url=http://localhost:11044/sub/"}`, then Escape:
+
+```
+ Delete post ID 1 on “localhost:11044/sub”?
+ The post will be permanently deleted, not moved to the trash — this cannot be undone.
+
+   Yes, go ahead
+   Always allow
+   No, stop
+
+ ↑↓ choose · enter confirm · esc No, stop
+ × WP-CLI command denied
+```
+
+Afterwards the subsite's post 1 was still in the trash and the main site's still published.
+
+## Which API a `wpcom_request` reaches (read)
+
+`node_modules/wpcom/src/lib/util/send-request.js:41-46` takes `apiNamespace` from the query when it is set,
+and `node_modules/wpcom-xhr-request/dist/esm/index.js:222-256` sends to `/rest/v<apiVersion>` (v1.1 by
+default) when there is none, and to `/<apiNamespace>` otherwise. The tool sets the query's `apiNamespace`
+from its own argument unless that is empty, which leaves one set in `query` in place. So
+`apiNamespace: "rest/v1.1"` reaches the same v1.1 endpoint as `apiNamespace: ""`, and `apiNamespace: ""`
+with `query.apiNamespace: "wp/v2"` reaches `wp/v2`.
