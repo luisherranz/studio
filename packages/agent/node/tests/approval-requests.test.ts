@@ -225,7 +225,6 @@ describe( 'wp_cli', () => {
 	} );
 
 	it.each( [
-		'post delete 1',
 		'post list --post_type=page',
 		'post get 5 --field=post_content',
 		'post meta get 5 _thumbnail_id',
@@ -243,6 +242,50 @@ describe( 'wp_cli', () => {
 
 		expect( asked ).toHaveLength( 0 );
 		expect( host.sites.wpCli ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'moves posts to the trash without asking, and asks before deleting for good those it can’t trash', async () => {
+		// What the site reports about the posts: none, post 6, or no answer to parse.
+		const lookups = [ '[]', '[6]', '[6]', '[5,6]', '' ];
+		vi.mocked( host.sites.wpCli ).mockImplementation( async ( _site, args ) => ( {
+			exitCode: 0,
+			stdout: args[ 0 ] === 'eval' ? lookups.shift()! : 'Success: Trashed post 5.',
+			stderr: '',
+		} ) );
+
+		for ( const command of [
+			'post delete 5',
+			'post delete 6',
+			'post delete 5 6',
+			'post delete 5 6',
+			'post delete 5',
+		] ) {
+			await run( 'wp_cli', { nameOrPath: 'My Site', command } );
+		}
+
+		const deletes = vi
+			.mocked( host.sites.wpCli )
+			.mock.calls.filter( ( [ , args ] ) => args[ 0 ] === 'post' );
+		expect( deletes.map( ( [ , args ] ) => args ) ).toEqual( [ [ 'post', 'delete', '5' ] ] );
+		expect( asked.map( ( { title, consequences } ) => [ title, ...consequences ] ) ).toEqual( [
+			[
+				'Delete post ID 6 on “My Site”?',
+				'The post will be permanently deleted, not moved to the trash — this cannot be undone.',
+			],
+			[
+				'Delete post IDs 5, 6 on “My Site”?',
+				'Post ID 6 will be permanently deleted, not moved to the trash — this cannot be undone.',
+				'The other posts will move to the trash.',
+			],
+			[
+				'Delete post IDs 5, 6 on “My Site”?',
+				'The posts will be permanently deleted, not moved to the trash — this cannot be undone.',
+			],
+			[
+				'Delete post ID 5 on “My Site”?',
+				'Studio can’t tell whether the post will move to the trash or be permanently deleted.',
+			],
+		] );
 	} );
 
 	it( 'words requests as concrete questions, never as command syntax', async () => {

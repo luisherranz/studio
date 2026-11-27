@@ -2,7 +2,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE, type ApprovalAsk } from './define-tool';
 import { getUnsupportedWpCliPostContentMessage } from './wp-cli-post-content';
-import type { HostSite } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 
 // Split a shell-ish command into args, respecting quotes. Quotes are only
 // recognized at arg start or right after `=` so values like `Ember & Oak`
@@ -212,13 +212,17 @@ const BUILDING_COMMANDS = new Set( [
 const isFlag = ( arg: string, name: string ) =>
 	arg === `--${ name }` || arg.startsWith( `--${ name }=` );
 
+// WP-CLI's global flags that run PHP the agent supplies, whatever the command.
+const runsSuppliedPhp = ( args: string[] ) =>
+	args.some( ( arg ) => isFlag( arg, 'exec' ) || isFlag( arg, 'require' ) );
+
 /**
- * Whether a command runs without the user's approval: it reads, builds, or moves posts to the
- * trash. Anything else asks, commands Studio doesn't recognize included, and so does any command
- * that runs PHP the agent supplies.
+ * Whether a command runs without the user's approval: it reads or builds. Anything else asks,
+ * commands Studio doesn't recognize included, and so does any command that runs PHP the agent
+ * supplies. `post delete` without `--force` is judged by the posts it targets (`trashedPostIds`).
  */
 function isRoutineCommand( args: string[] ): boolean {
-	if ( args.some( ( arg ) => isFlag( arg, 'exec' ) || isFlag( arg, 'require' ) ) ) {
+	if ( runsSuppliedPhp( args ) ) {
 		return false;
 	}
 	const words = args.filter( ( arg ) => ! arg.startsWith( '-' ) );
@@ -236,7 +240,94 @@ function isRoutineCommand( args: string[] ): boolean {
 		const options = words.slice( 2 );
 		return options.length > 0 && options.every( ( option ) => option.startsWith( '_transient_' ) );
 	}
-	return command( 2 ) === 'post delete' && ! args.some( ( arg ) => isFlag( arg, 'force' ) );
+	return false;
+}
+
+// The IDs a `post delete` without `--force` targets: such a delete moves posts and pages to the
+// trash, unless they are already in it or the site keeps no trash.
+function trashedPostIds( args: string[] ): string[] | undefined {
+	const words = args.filter( ( arg ) => ! arg.startsWith( '-' ) );
+	return words[ 0 ] === 'post' &&
+		words[ 1 ] === 'delete' &&
+		! runsSuppliedPhp( args ) &&
+		! args.some( ( arg ) => isFlag( arg, 'force' ) )
+		? words.slice( 2 )
+		: undefined;
+}
+
+/**
+ * The posts among `ids` that `post delete` without `--force` deletes for good instead of moving
+ * them to the trash, as `wp_delete_post` decides: posts and pages already in the trash, and every
+ * one when the site keeps no trash (`EMPTY_TRASH_DAYS` is 0). Other post types are left alone.
+ * Null when Studio can't tell.
+ */
+async function findPermanentDeletes(
+	host: StudioAgentHost,
+	site: HostSite,
+	ids: string[]
+): Promise< string[] | null > {
+	if ( ! ids.length || ! ids.every( ( id ) => /^\d+$/.test( id ) ) ) {
+		return null;
+	}
+	const php = `echo wp_json_encode( array_values( array_filter( [ ${ ids.join(
+		', '
+	) } ], function ( $id ) { $post = get_post( $id ); return $post && in_array( $post->post_type, [ 'post', 'page' ], true ) && ( 'trash' === $post->post_status || ! EMPTY_TRASH_DAYS ); } ) ) );`;
+	try {
+		const { exitCode, stdout } = await host.sites.wpCli( site, [ 'eval', php ] );
+		const permanent: unknown =
+			exitCode === 0 ? JSON.parse( stdout.trim().split( '\n' ).pop() ?? '' ) : null;
+		return Array.isArray( permanent ) ? permanent.map( String ) : null;
+	} catch {
+		return null;
+	}
+}
+
+// The approval request of a `post delete` without `--force` that doesn't only move posts to the trash.
+function describePostDeletion(
+	ids: string[],
+	site: HostSite,
+	permanent: string[] | null
+): ApprovalAsk {
+	const consequences = ! permanent
+		? [
+				_n(
+					'Studio can’t tell whether the post will move to the trash or be permanently deleted.',
+					'Studio can’t tell whether the posts will move to the trash or be permanently deleted.',
+					ids.length
+				),
+		  ]
+		: permanent.length === ids.length
+		? [
+				_n(
+					'The post will be permanently deleted, not moved to the trash — this cannot be undone.',
+					'The posts will be permanently deleted, not moved to the trash — this cannot be undone.',
+					ids.length
+				),
+		  ]
+		: [
+				sprintf(
+					/* translators: %s: comma-separated post IDs */
+					_n(
+						'Post ID %s will be permanently deleted, not moved to the trash — this cannot be undone.',
+						'Post IDs %s will be permanently deleted, not moved to the trash — this cannot be undone.',
+						permanent.length
+					),
+					permanent.join( ', ' )
+				),
+				__( 'The other posts will move to the trash.' ),
+		  ];
+	return {
+		title: sprintf(
+			/* translators: 1: comma-separated post IDs, 2: site name */
+			_n( 'Delete post ID %1$s on “%2$s”?', 'Delete post IDs %1$s on “%2$s”?', ids.length ),
+			ids.join( ', ' ),
+			site.name
+		),
+		consequences,
+		canAlwaysAllow: true,
+		approvedLabel: __( 'WP-CLI command approved' ),
+		deniedLabel: __( 'WP-CLI command denied' ),
+	};
 }
 
 // The approval request of a command that isn't routine, in words rather than command syntax.
@@ -249,10 +340,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 		approvedLabel: __( 'WP-CLI command approved' ),
 		deniedLabel: __( 'WP-CLI command denied' ),
 	};
-	if (
-		[ 'eval', 'eval-file', 'shell' ].includes( words[ 0 ] ) ||
-		args.some( ( arg ) => isFlag( arg, 'exec' ) || isFlag( arg, 'require' ) )
-	) {
+	if ( [ 'eval', 'eval-file', 'shell' ].includes( words[ 0 ] ) || runsSuppliedPhp( args ) ) {
 		return {
 			/* translators: %s: site name */
 			title: sprintf( __( 'Run PHP code on “%s”?' ), site.name ),
@@ -338,11 +426,18 @@ export const runWpCliTool = defineTool(
 				throw new Error( unsupportedPostContentMessage );
 			}
 
-			if ( ! isRoutineCommand( wpCliArgs ) ) {
-				const notRun = await context.askApproval( describeCommand( wpCliArgs, site ) );
-				if ( notRun ) {
-					return notRun;
-				}
+			const postIds = trashedPostIds( wpCliArgs );
+			let request: ApprovalAsk | undefined;
+			if ( postIds ) {
+				const permanent = await findPermanentDeletes( context.host, site, postIds );
+				request =
+					permanent?.length === 0 ? undefined : describePostDeletion( postIds, site, permanent );
+			} else if ( ! isRoutineCommand( wpCliArgs ) ) {
+				request = describeCommand( wpCliArgs, site );
+			}
+			const notRun = request && ( await context.askApproval( request ) );
+			if ( notRun ) {
+				return notRun;
 			}
 
 			const { exitCode, stdout, stderr } = await context.host.sites.wpCli( site, wpCliArgs );
