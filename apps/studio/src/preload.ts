@@ -209,6 +209,8 @@ const api: IpcApi = {
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
 	answerAiAgentQuestion: ( runId, answers ) =>
 		ipcRendererInvoke( 'answerAiAgentQuestion', runId, answers ),
+	decideAiAgentApproval: ( runId, toolCallId, decision ) =>
+		ipcRendererInvoke( 'decideAiAgentApproval', runId, toolCallId, decision ),
 	sendFeedback: ( feedback ) => ipcRendererInvoke( 'sendFeedback', feedback ),
 };
 

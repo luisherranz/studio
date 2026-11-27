@@ -112,6 +112,58 @@ describe( 'createAgentRunManager active runs', () => {
 		expect( manager.listActiveAgentRuns()[ 0 ].pendingQuestions ).toEqual( [] );
 	} );
 
+	it( 'lists the approval requests a run waits on until they settle, and sends it the decisions', async () => {
+		const child = Object.assign( createChild(), { connected: true } );
+		mockFork.mockImplementation( () => child as never );
+		const manager = createAgentRunManager( {
+			cliBinary: '/cli.mjs',
+			surface: 'cliui',
+			emit: vi.fn(),
+		} );
+		const { runId } = manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
+		const request = ( toolCallId: string ) => ( {
+			toolCallId,
+			toolName: 'site_delete',
+			title: 'Delete site “My Site”?',
+			consequences: [],
+			canAlwaysAllow: false,
+			approvedLabel: 'Site deletion approved',
+			deniedLabel: 'Site deletion denied',
+		} );
+
+		for ( const toolCallId of [ 'call-1', 'call-2' ] ) {
+			child.emit( 'message', {
+				type: 'approval.requested',
+				timestamp: '',
+				request: request( toolCallId ),
+			} );
+		}
+		await vi.waitFor( () =>
+			expect( manager.listActiveAgentRuns()[ 0 ].pendingApprovals ).toEqual( [
+				request( 'call-1' ),
+				request( 'call-2' ),
+			] )
+		);
+		manager.decideAgentRunApproval( runId, 'call-1', 'deny' );
+		child.emit( 'message', {
+			type: 'approval.settled',
+			timestamp: '',
+			toolCallId: 'call-1',
+			decision: 'deny',
+		} );
+
+		expect( child.send ).toHaveBeenCalledWith( {
+			type: 'approval',
+			toolCallId: 'call-1',
+			decision: 'deny',
+		} );
+		await vi.waitFor( () =>
+			expect( manager.listActiveAgentRuns()[ 0 ].pendingApprovals ).toEqual( [
+				request( 'call-2' ),
+			] )
+		);
+	} );
+
 	it( 'marks the chat unread when a turn finishes, before reporting the exit', async () => {
 		const child = createChild();
 		mockFork.mockImplementation( () => child as never );

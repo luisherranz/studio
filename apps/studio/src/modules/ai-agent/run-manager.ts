@@ -2,6 +2,7 @@ import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { getTracksOriginEnv } from 'src/modules/cli/lib/execute-command';
 import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
+import type { ApprovalDecision } from '@studio/agent/protocol/approvals';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -96,4 +97,12 @@ export function interruptAgentRun( runId: string ): void {
 
 export function answerAgentRun( runId: string, answers: Record< string, string > ): void {
 	runManager.answerAgentRun( runId, answers );
+}
+
+export function decideAgentRunApproval(
+	runId: string,
+	toolCallId: string,
+	decision: ApprovalDecision
+): void {
+	runManager.decideAgentRunApproval( runId, toolCallId, decision );
 }

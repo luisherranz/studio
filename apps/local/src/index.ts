@@ -2809,6 +2809,22 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		res.sendStatus( 204 );
 	} );
 
+	api.post( '/runs/:runId/approval', ( req: Request, res: Response ) => {
+		const parsed = z
+			.object( { toolCallId: z.string(), decision: z.enum( [ 'approve', 'always', 'deny' ] ) } )
+			.safeParse( req.body );
+		if ( ! parsed.success ) {
+			res.status( 400 ).json( { error: 'toolCallId and a decision are required' } );
+			return;
+		}
+		runManager.decideAgentRunApproval(
+			req.params.runId,
+			parsed.data.toolCallId,
+			parsed.data.decision
+		);
+		res.sendStatus( 204 );
+	} );
+
 	app.use( '/api', api );
 
 	// OAuth redirect target for the browser login flow (registered before the SPA

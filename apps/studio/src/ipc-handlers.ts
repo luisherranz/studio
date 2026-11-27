@@ -189,6 +189,7 @@ import {
 import { popupMenu, setupMenu } from 'src/menu';
 import {
 	answerAgentRun,
+	decideAgentRunApproval,
 	interruptAgentRun,
 	listActiveAgentRuns,
 	startAgentRun,
@@ -204,6 +205,7 @@ import { winFindEditorPath } from 'src/modules/user-settings/lib/win-editor-path
 import { getSiteThumbnailPath } from 'src/storage/paths';
 import { captureSiteThumbnail } from './lib/capture-site-thumbnail';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
+import type { ApprovalDecision } from '@studio/agent/protocol/approvals';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type {
@@ -446,6 +448,15 @@ export async function answerAiAgentQuestion(
 	answers: Record< string, string >
 ): Promise< void > {
 	answerAgentRun( runId, answers );
+}
+
+export async function decideAiAgentApproval(
+	_event: IpcMainInvokeEvent,
+	runId: string,
+	toolCallId: string,
+	decision: ApprovalDecision
+): Promise< void > {
+	decideAgentRunApproval( runId, toolCallId, decision );
 }
 
 export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {

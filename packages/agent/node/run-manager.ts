@@ -13,6 +13,7 @@ import {
 	type AiSessionPlacementUpdatedEvent,
 } from '@studio/agent/node/sessions/placement';
 import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
+import type { ApprovalDecision, ApprovalRequest } from '@studio/agent/protocol/approvals';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type {
 	StudioAiSessionInputPayload,
@@ -41,6 +42,7 @@ interface AgentRun {
 	eventQueue: Promise< void >;
 	startedAt: number;
 	pendingQuestions: NonNullable< ActiveAgentRun[ 'pendingQuestions' ] >;
+	pendingApprovals: ApprovalRequest[];
 }
 
 // Everything a run produces for the UI. The host maps each kind to its transport
@@ -80,6 +82,7 @@ export interface AgentRunManager {
 	listActiveAgentRuns(): ActiveAgentRun[];
 	interruptAgentRun( runId: string ): void;
 	answerAgentRun( runId: string, answers: Record< string, string > ): void;
+	decideAgentRunApproval( runId: string, toolCallId: string, decision: ApprovalDecision ): void;
 }
 
 const INTERRUPT_FORCE_KILL_TIMEOUT_MS = 2000;
@@ -147,6 +150,14 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		}
 		if ( event.type === 'question.asked' ) {
 			run.pendingQuestions.push( ...event.questions );
+		}
+		if ( event.type === 'approval.requested' ) {
+			run.pendingApprovals.push( event.request );
+		}
+		if ( event.type === 'approval.settled' ) {
+			run.pendingApprovals = run.pendingApprovals.filter(
+				( request ) => request.toolCallId !== event.toolCallId
+			);
 		}
 		sendEvent( run, event );
 	}
@@ -228,6 +239,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			eventQueue: Promise.resolve(),
 			startedAt,
 			pendingQuestions: [],
+			pendingApprovals: [],
 		};
 
 		runsBySessionId.set( sessionId, run );
@@ -301,6 +313,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			startedAt: run.startedAt,
 			phase: run.interrupted ? 'interrupting' : 'running',
 			pendingQuestions: run.pendingQuestions,
+			pendingApprovals: run.pendingApprovals,
 		} ) );
 	}
 
@@ -350,5 +363,24 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		run.pendingQuestions = [];
 	}
 
-	return { startAgentRun, listActiveAgentRuns, interruptAgentRun, answerAgentRun };
+	// The run settles the request and reports it with `approval.settled`.
+	function decideAgentRunApproval(
+		runId: string,
+		toolCallId: string,
+		decision: ApprovalDecision
+	): void {
+		const run = runsById.get( runId );
+		if ( ! run || ! run.child.connected ) {
+			return;
+		}
+		run.child.send( { type: 'approval', toolCallId, decision } );
+	}
+
+	return {
+		startAgentRun,
+		listActiveAgentRuns,
+		interruptAgentRun,
+		answerAgentRun,
+		decideAgentRunApproval,
+	};
 }
