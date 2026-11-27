@@ -6,7 +6,9 @@ import { getConfigPath } from '@studio/common/lib/config/store';
 import { isAnalyticsOptedOut } from '@studio/common/lib/install';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import {
+	readAlwaysAllowedTools,
 	readUserPreferences,
+	setToolAlwaysAllowed,
 	userPreferencesPatchSchema,
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
@@ -213,4 +215,24 @@ it( 'stores and clears the default hosting provider', async () => {
 	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBe( 'spacefast' );
 	await writeUserPreferences( { defaultHostingProvider: null }, context );
 	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBeNull();
+} );
+
+it( 'shares the always-allowed agent tools between Settings, approval requests and /permissions', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).alwaysAllowedTools ).toEqual( [] );
+
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { alwaysAllowedTools: [ 'site_push' ] } ),
+		context
+	);
+	await setToolAlwaysAllowed( 'site_import', true );
+	expect( ( await readUserPreferences( context ) ).alwaysAllowedTools ).toEqual( [
+		'site_push',
+		'site_import',
+	] );
+
+	await setToolAlwaysAllowed( 'site_push', false );
+	expect( await readAlwaysAllowedTools() ).toEqual( [ 'site_import' ] );
+	await writeUserPreferences( { alwaysAllowedTools: null }, context );
+	expect( await readAlwaysAllowedTools() ).toEqual( [] );
 } );

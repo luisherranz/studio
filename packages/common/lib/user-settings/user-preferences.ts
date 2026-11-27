@@ -63,6 +63,8 @@ export interface UserPreferences extends ColorTint {
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
 	batchAnnotations: boolean;
+	// The agent tools whose approval requests the user always allows, by tool name.
+	alwaysAllowedTools: string[];
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -85,6 +87,7 @@ const optionalQuitSitesBehavior = z.enum( QUIT_SITES_BEHAVIORS ).optional().catc
 const nonEmptyString = z.string().nonempty();
 const sidebarPinsSchema = z.array( z.string() );
 const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
+const alwaysAllowedToolsSchema = z.array( z.string() );
 
 // `null` clears a preference back to its default; JSON drops `undefined` keys,
 // so a clear can't travel as one.
@@ -110,6 +113,7 @@ export const userPreferencesPatchSchema = z.object( {
 	openChatOnSiteStart: z.boolean().nullish(),
 	hideFrontendAdminBar: z.boolean().nullish(),
 	batchAnnotations: z.boolean().nullish(),
+	alwaysAllowedTools: alwaysAllowedToolsSchema.nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -143,6 +147,7 @@ const STORED_KEYS = [
 	[ 'openChatOnSiteStart', 'openChatOnSiteStart' ],
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
+	[ 'alwaysAllowedTools', 'alwaysAllowedTools' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
@@ -217,8 +222,27 @@ export async function readUserPreferences( {
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
 			.parse( config.hideFrontendAdminBar ),
+		alwaysAllowedTools: alwaysAllowedToolsSchema.catch( [] ).parse( config.alwaysAllowedTools ),
 		...getColorTint( config ),
 	};
+}
+
+// The agent tools the user always allows, read at every action that would ask.
+export async function readAlwaysAllowedTools(): Promise< string[] > {
+	return alwaysAllowedToolsSchema
+		.catch( [] )
+		.parse( ( await readConfig() ).preferences.alwaysAllowedTools );
+}
+
+// Adds `toolName` to the tools the user always allows, or takes it out, keeping the others.
+export async function setToolAlwaysAllowed( toolName: string, allowed: boolean ): Promise< void > {
+	await updateConfig( ( { preferences } ) => {
+		const others = alwaysAllowedToolsSchema
+			.catch( [] )
+			.parse( preferences.alwaysAllowedTools )
+			.filter( ( name ) => name !== toolName );
+		preferences.alwaysAllowedTools = allowed ? [ ...others, toolName ] : others;
+	} );
 }
 
 // Drops a deleted site from the sidebar's pins and chat order.
