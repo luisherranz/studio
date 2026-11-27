@@ -1056,13 +1056,14 @@ export class AiChatUI implements AiOutputAdapter {
 				}
 				const wasShowing = this.approvalQueue[ 0 ] === request;
 				this.approvalQueue = this.approvalQueue.filter( ( queued ) => queued !== request );
-				if ( wasShowing ) {
-					this.closeApprovalPrompt();
-				}
 				this.showApprovalOutcome( request, decision );
+				if ( ! wasShowing ) {
+					return;
+				}
+				this.closeApprovalPrompt();
 				if ( this.approvalQueue.length ) {
 					this.showApprovalPrompt();
-				} else if ( wasShowing ) {
+				} else {
 					this.showEditor();
 					this.showLoader( randomThinkingMessage() );
 				}

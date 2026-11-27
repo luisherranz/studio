@@ -312,6 +312,20 @@ describe( 'AiChatUI approval requests', () => {
 		expect( transcript() ).toContain( '× Site deletion denied' );
 	} );
 
+	it( 'keeps showing one prompt when a request behind it settles first', () => {
+		const { ui, prompt } = createApprovalUi();
+		ui.approvals.requested( deletion( 'One' ) );
+		ui.approvals.requested( deletion( 'Two' ) );
+		ui.approvals.requested( deletion( 'Three' ) );
+
+		ui.approvals.settled( 'call-One', 'approve' );
+		ui.approvals.settled( 'call-Three', 'approve' );
+
+		expect( prompt().split( 'Delete site “Two”?' ) ).toHaveLength( 2 );
+		ui.approvals.settled( 'call-Two', 'deny' );
+		expect( prompt() ).not.toContain( 'Delete site' );
+	} );
+
 	it( 'shows an approved call’s row after its decision line, and never a denied call’s', () => {
 		const { ui, transcript } = createApprovalUi();
 		ui.approvals.requested( deletion( 'One' ) );
