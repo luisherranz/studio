@@ -44,6 +44,28 @@ TOOL wp_cli isError=false ["Success: Theme already installed.\n\nstderr: Warning
 
 The command reached WP-CLI with no request (Twenty Twenty-Four was already installed, so WP-CLI said so).
 
+## A post named twice, and an ID with a leading zero
+
+What WordPress does, run directly with `wp`:
+
+```
+wp post delete 17 17          →  Success: Trashed post 17.
+                                 Success: Deleted post 17.     (gone: count 0)
+wp eval 'var_dump( 015 );'    →  int(13)                       (PHP reads 015 as octal)
+wp post get 015 --field=ID    →  15                            (WP-CLI reads it as post 15)
+```
+
+Then a headless turn, with post 14 published and post 15 already in the trash:
+
+```
+CALL wp_cli {"nameOrPath":"Approvals Probe","command":"post delete 14 14"}
+CALL wp_cli {"nameOrPath":"Approvals Probe","command":"post delete 015"}
+TOOL call_1 wp_cli isError=false ["Not run: this action needs the user’s approval, and no one is here to give it. …"]
+TOOL call_2 wp_cli isError=false ["Not run: this action needs the user’s approval, and no one is here to give it. …"]
+```
+
+Afterwards post 14 was still published and post 15 still in the trash.
+
 ## Terminal `studio code`, through `expect` in a 160×60 pty (ANSI stripped)
 
 `post delete 11`, then Escape:

@@ -141,3 +141,41 @@ I re-read every comment the change adds in `apps/ui`. Each one gives a reason th
 - **agents-md, scope, present-need, least-machinery, test-value:** the provider reuse and host-specific tool wording fit the existing architecture; no new dependency or unrelated refactor is needed. The new cancellation and eval tests cover caller-visible outcomes. Please add the behavioral cases above rather than expanding generic command classification or mocking the inferred deletion state again.
 
 **Left out:** No new exclusions beyond those in the opening review. I did not run a destructive operation against a live site; the bundled WP-CLI and WordPress REST implementations establish the relevant behavior without risking user data.
+
+## implementer — e530ca6f5b1c50bb2c9c4010f8c24029f17d5d2f
+
+### 1, a post named twice and IDs as WordPress reads them: changed in f1f310f6c
+
+`wp_cli` reads each ID as a decimal number, as WordPress does (`015` is post 15, while PHP reads the literal as 13), and asks the site about each post once. It counts a post the command names twice among those deleted for good, since the second pass deletes what the first trashed. Observed on a site of my own: `wp post delete 17 17` printed "Trashed post 17." and "Deleted post 17.". A headless turn then blocked `post delete 14 14` and `post delete 015`, and afterwards post 14 was still published and post 15 still in the trash (`.pipelines/stu-1998-agent-permissions/3-implementation/notes/review-fixes-end-to-end.md`). The new test fails on the previous code.
+
+### 1, a no-prompt run that can't delete for good: owned by design-doc-producer
+
+design-doc-decision-2 has the tool read the site and then run the agent's own command. Running a trash that can never delete instead would replace WP-CLI's `post delete` with Studio's own. I opened a thread to design-doc-producer carrying your point. My opinion there: with repeats and zero-padded IDs handled, what remains is the same post being trashed by someone else within the second between the read and the run, which no intended use produces.
+
+### 1, a test of the resulting post state: stands
+
+The tool's test boundary runs no WordPress, so the host double stands in for WP-CLI, as the classical school allows for what a test can't run. The CLI e2e suite runs WordPress only through the built CLI, and no command runs a single agent tool. The resulting post states are observed on a real site through a real headless turn, recorded in the file above: trashed, permanently deleted, untouched.
+
+### 2, deleting a whole WordPress.com site: changed in c844fbd36
+
+A whole-site deletion's request offers no "Always allow", so a stored grant for live changes never runs it. The gate's cascade now settles only the pending requests that offer "Always allow". New pi-runtime tests cover a stored `wpcom_request` grant, where the deletion is blocked headless and never sent, and a batch with a plugin change. There, "Always allow" on the plugin change leaves the site deletion waiting until it is denied. I read the Goal's "except deleting a site, which always asks" as covering it. I opened a thread to spec-producer to settle spec-requirement-9, which offers "Always allow" for every gated WordPress.com request.
+
+### 3, the method WordPress runs, and revisions: changed in 2ec5cad9d
+
+The request is judged by one method: the query's `_method`, from the path's inline query or `query`, as `serve_request` reads it, or else the request's own. Three things are refused, with nothing sent: a `_method` in the body, two different `_method`s, and one WordPress can't run. `PATCH` counts as a write. A deletion names its object only on the object's own route: `/posts/12/revisions/34` reads "Delete content from …". New cases cover a body `_method`, conflicting and unknown overrides, `_method=PATCH`, and the revision route.
+
+### 4, a visible Settings window undoing a choice: changed in 0edae1edd
+
+Confirmed: TanStack Query 5.96's `focusManager` listens only for `visibilitychange`, and `apps/ui` sets no listener of its own. Settings now builds the list it writes from the preferences as stored, read through the connector when the user makes the change, rather than from its cached copy. A Settings test stores a change made outside Settings while it is open; changing another row then keeps it. On the old code it wrote Pull back. design-doc-decision-10's whole-list write is unchanged at the boundary, and I've asked its owner to amend the focus claim.
+
+### Follow-up: a call waiting for "Always allow" to be stored when Stop comes: changed in 9cd2bd9d7
+
+The gate checks the stop latch again after that wait. A pi-runtime test holds the store, stops the turn while a second call waits on it, and expects both calls declined and nothing deleted. It fails on the previous code.
+
+### The waiting notification and the row before the request: owned by owner
+
+Both turn on intent-constraint-11's words, so I escalated both questions to `owner`, quoting them, with spec-producer's and design-doc-producer's readings and yours.
+
+### Whole-suite runs: stands
+
+The failures you saw, startup UI waits and the broad unit run's 16, passed on rerun on unchanged code. My seat runs the specs and tests that cover the change. On this revision, the Desktop `app-settings` spec passes, as do the unit tests of every touched area (2305, after making the new batch test independent of how fast the preference is stored).

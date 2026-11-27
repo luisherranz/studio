@@ -26,6 +26,13 @@ status: done
   - The host deletes the approved site by its ID: f341690e0.
   - The declined-approval eval checks require the declined call's own result, and no second call: e2243c412.
   - `theme install` runs without a request, and the `child-theme-for-installed-theme` case checks that nothing asked for approval: a070f67fb. Observed: a headless `studio code --json` turn sent `theme install twentytwentyfour` to WP-CLI unasked (`notes/review-fixes-end-to-end.md`).
+- Second review's fixes:
+  - Settings writes a Permissions change onto the list as stored, read through the connector at that moment: 0edae1edd.
+  - The gate denies a call waiting for "Always allow" to be stored when the turn stops meanwhile: 9cd2bd9d7.
+  - Deleting a whole WordPress.com site always asks; the "Always allow" cascade settles only requests that offer it: c844fbd36, e530ca6f5.
+  - `wpcom_request` is judged by the method WordPress runs (the query's `_method`), refuses a body, conflicting or unknown `_method`, counts `PATCH` as a write, and names a deleted object only on its own route: 2ec5cad9d.
+  - A `post delete` without `--force` reads IDs as decimal numbers and asks for a post named twice: f1f310f6c.
+  - Verified: unit tests of every touched area (2305), typecheck, knip, oxlint; Desktop e2e `app-settings.test.ts` passes; a headless turn blocked `post delete 14 14` and `post delete 015`, leaving both posts unchanged (`notes/review-fixes-end-to-end.md`).
 - Verification after the review fixes: 2441 unit tests across every touched area, typecheck, knip, and oxlint are clean; CLI e2e `site-management.e2e.test.ts` passes (7/7); Desktop e2e `chat.test.ts` passes (3/3). End to end (WP-CLI lookup on a real site, `studio code --json`, the terminal, `studio mcp`'s `tools/list`): `notes/review-fixes-end-to-end.md`.
 - Verification of the first build: unit tests of every boundary the design names (agent tools, wpcom_request, gate at the pi-runtime boundary, run manager, JSON adapter, `AiChatUI`, replay, `/permissions`, preferences, transcript items, session view over the in-memory connector, Settings, local connector); typecheck and knip clean; CLI e2e `site-management.e2e.test.ts` passes; Desktop e2e `chat`, `app-settings`, `ipc-bridge` pass. End to end with a scripted model in `studio ui`, `studio code --json`, and the terminal: `notes/end-to-end-with-a-scripted-model.md`. Card and Settings in light and dark: `notes/approval-card-light-dark.png`, `notes/approval-card-dark-tabbed.png`, `notes/settings-permissions-light.png`, `notes/settings-permissions-dark.png`.
 
@@ -50,7 +57,10 @@ status: done
 - A push or pull target Studio has no record of, whose WordPress.com lookup fails, is named exactly as the call named it (URL or ID). Push and pull rows name the provider's label, so a Pressable site's row says WordPress.com.
 - A target's environment comes from `wpcomEnvironment` (`@studio/providers/wpcom`), the rule Studio's sync panel shows: Pressable's environment type for staging and development, WordPress.com's staging flag otherwise. A lookup that doesn't return the staging flag names no environment.
 - The import request says a WordPress export (`.xml`) adds content, a database dump (`.sql`) replaces the database, and any other backup replaces the site's files and database.
-- A `post delete` without `--force` runs one `eval` through the host, not through the gate, that lists the targets `wp_delete_post` would delete for good (posts and pages in the trash, or all when `EMPTY_TRASH_DAYS` is 0). None: it runs. Some: it asks, naming them. Non-numeric IDs or a failed lookup: it asks, saying Studio can't tell.
+- A `post delete` without `--force` runs one `eval` through the host, not through the gate, that lists the targets `wp_delete_post` would delete for good (posts and pages in the trash, or all when `EMPTY_TRASH_DAYS` is 0). IDs are read as decimal numbers (`015` is post 15) and checked once each; a post named twice counts as deleted for good. None: it runs. Some: it asks, naming them. Non-numeric IDs or a failed lookup: it asks, saying Studio can't tell.
+- Deleting a whole WordPress.com site (`POST /sites/<site>/delete`) never offers "Always allow", reading the Goal's "except deleting a site, which always asks" and spec-requirement-7 as covering it; the gate's cascade skips any pending request that doesn't offer "Always allow".
+- `wpcom_request`'s method is the query's `_method` (inline or `query`), else the request's own; a `_method` in the body, two different ones, or one outside GET/POST/PUT/PATCH/DELETE is refused before anything is sent.
+- Settings builds the list it writes from `connector.getUserPreferences()` at the moment of the change, falling back to its cached copy if that read fails: TanStack Query refetches only on `visibilitychange`, so a window already visible beside a terminal never refetches on its own.
 - WP-CLI requests describe `site empty`, `plugin delete`/`uninstall`, `theme delete`, `user delete`, `term delete`, `comment delete`, `menu delete` and `option delete` concretely; any other command that asks keeps the question that names only the site, as spec-requirement-18 says.
 - `wpcom_request` classifies on the parameters merged from the path's inline query, `query`, and the body (body first); `_method=DELETE` and a `POST`/`PUT` to a path ending in `/delete` are deletions. Its request names the site in the path, which an absolute path can name itself, or the WordPress.com account when the path names no site.
 - Gated tools' approval sentences are `approvalNote.asked`, appended by `bindTool` only with a gate; `unasked` holds what outside agents read instead: push and pull's earlier confirmation instructions, and the remote skill's "Always confirm destructive operations" on `wpcom_request`.
@@ -65,7 +75,9 @@ status: done
 - The scripted OpenAI-compatible model used for the end-to-end runs, as a committed dev tool: it would let anyone drive approvals without a login; left out (present-need: no current use or intent item asks for it).
 - Hiding a gated call's row before its request arrives: the row shows for the moment the tool takes to resolve its target, as the design accepted (least-machinery); observed in the terminal runs, where a `post delete` without `--force` also waits for its lookup.
 - Gating `studio mcp` calls through Studio, such as with MCP elicitation: it would put Studio's request before outside agents' destructive calls; left out (scope: spec-exclusion-2 leaves them to the agent app's own approvals).
-- A Settings write of one tool and its choice under the config lock: it would remove the instant-wide race of the whole-list write; left out (least-machinery, as the design decided).
+- A Settings write of one tool and its choice under the config lock: it would remove the race left between Settings reading the stored list and writing it; left out (least-machinery, as the design decided): no one's choice fits in that window.
+- A no-prompt `post delete` that can never delete for good (Studio's own trash instead of WP-CLI's command): it would close the window between the read and the run, where only another actor trashing the same post could act; left out (least-machinery, and the design's read-then-run decision).
+- A real-site test of the `wp_cli` tool's post deletions: it would prove the post states in a test; left out (test-value, least-machinery): unit tests run no WordPress, and CLI e2e tests reach WordPress only through the built CLI, where no command runs one agent tool. The states are observed end to end instead.
 - Concrete words for every destructive WP-CLI command, and the command's name in the question of the rest: they would tell commands apart on the card; left out: only the common deletions have a use, and spec-requirement-18 keeps command syntax off the card (present-need, scope).
 
 ## Failed approaches
@@ -75,6 +87,7 @@ status: done
 ## Failures not mine
 
 - Desktop e2e `chat.test.ts › attaches uploaded files to the draft` failed once (the attachment's preview trigger intercepted the click on "Remove attachment") and passed on rerun with no change to the composer's attachments; it passed again after the review fixes.
+- reviewer-astra reports Desktop e2e startup-UI waits (4 failed, all passed on rerun) and 16 failures in a broad parallel unit run that passed on a serial rerun, all on unchanged code.
 - Both reviewers report CLI e2e failures on WordPress.org downloads (`cURL error 35: Recv failure: Connection reset by peer`) in `create-blueprint.e2e.test.ts` and a site-navigation theme install, a different set on each run; that code is not touched by this change, and those files don't cover it. Not rerun here.
 
 ## Assumptions
@@ -86,4 +99,6 @@ status: done
 - design-doc-assumption-1 (the reworded build steps need no approval): not yet verified; needs the four build evals with `noApprovalRequested`. Observed: `post update <id> <file>` and `studio block-type list` run without a request (unit test of the classification) and the command works on a real site.
 - design-doc-assumption-2 (no own confirmation before `site_delete`): not yet verified; needs the declined-deletion eval.
 - The words read as the intent's examples do: observed in `studio ui` and the terminal (`notes/end-to-end-with-a-scripted-model.md`, `notes/review-fixes-end-to-end.md`).
+- TanStack Query's `focusManager` refetches only on `visibilitychange`: observed (`@tanstack/query-core` 5.96.2, `build/modern/focusManager.js`), and `apps/ui` sets no listener of its own.
+- A post named twice in `post delete` is trashed then deleted for good, and PHP reads `015` as 13 while WP-CLI reads post 15: observed (`notes/review-fixes-end-to-end.md`).
 - `post delete` without `--force` deletes for good a post already in the trash: observed (`wp post delete 5 6` with 6 trashed printed "Trashed post 5." and "Deleted post 6."; `notes/review-fixes-end-to-end.md`), and read in the bundled WP-CLI's `Post_Command::delete_callback`, which calls `wp_delete_post`.
