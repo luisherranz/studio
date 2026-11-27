@@ -445,6 +445,7 @@ describe( 'wp_cli', () => {
 			'site empty --uploads --yes',
 			'plugin delete akismet hello',
 			'plugin uninstall akismet',
+			'plugin delete --all --exclude=akismet,hello',
 			'theme delete twentytwenty',
 			'theme delete twentytwenty --force',
 			'theme delete --all',
@@ -459,6 +460,7 @@ describe( 'wp_cli', () => {
 			'plugin delete akismet --url=http://localhost:8881/sub/',
 			'db reset --yes --url=http://localhost:8881/sub/',
 			'plugin uninstall akismet --skip-delete --url=http://localhost:8881/sub/',
+			'plugin uninstall --all --exclude=akismet --skip-delete --url=http://localhost:8881/sub/',
 			'option delete blogname --url=http://localhost:8881/sub/',
 		] ) {
 			await run( 'wp_cli', { nameOrPath: 'My Site', command } );
@@ -489,6 +491,10 @@ describe( 'wp_cli', () => {
 			[
 				'Delete the plugin “akismet” from “My Site”?',
 				'The plugin files will be removed, along with any data the plugins delete when they uninstall — this cannot be undone.',
+			],
+			[
+				'Delete every plugin on “My Site” except “akismet”, “hello”?',
+				'The plugin files will be removed from the site.',
 			],
 			[
 				'Delete the theme “twentytwenty” from “My Site”?',
@@ -550,6 +556,11 @@ describe( 'wp_cli', () => {
 			// …and what the site `--url` picks owns, or where an uninstall runs, by its address.
 			[
 				'Uninstall the plugin “akismet” on “localhost:8881/sub”?',
+				'Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone.',
+				'The plugin files will stay.',
+			],
+			[
+				'Uninstall every plugin on “localhost:8881/sub” except “akismet”?',
 				'Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone.',
 				'The plugin files will stay.',
 			],

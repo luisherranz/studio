@@ -484,6 +484,29 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 							: __( 'The plugin files will be removed from the site.' ),
 						...sharedFiles,
 				  ];
+			// `--all` leaves out the plugins `--exclude` lists, separated by commas.
+			const excluded = ( args.find( ( arg ) => arg.startsWith( '--exclude=' ) ) ?? '' )
+				.slice( '--exclude='.length )
+				.split( ',' )
+				.filter( Boolean );
+			if ( has( 'all' ) && excluded.length ) {
+				return ask(
+					keepsFiles
+						? sprintf(
+								/* translators: 1: site name, 2: quoted plugin names */
+								__( 'Uninstall every plugin on “%1$s” except %2$s?' ),
+								ownSiteName,
+								quoted( excluded )
+						  )
+						: sprintf(
+								/* translators: 1: site name, 2: quoted plugin names */
+								__( 'Delete every plugin on “%1$s” except %2$s?' ),
+								siteName,
+								quoted( excluded )
+						  ),
+					...consequences
+				);
+			}
 			if ( has( 'all' ) ) {
 				return ask(
 					keepsFiles
