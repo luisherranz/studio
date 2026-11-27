@@ -316,10 +316,13 @@ describe( 'AiChatUI approval requests', () => {
 		const { ui, prompt } = createApprovalUi();
 
 		ui.approvals.requested( {
-			...deletion( 'One' ),
+			toolCallId: 'call-One',
 			toolName: 'preview_delete',
 			title: 'Delete the preview site “One”?',
+			consequences: [ 'Anyone with its link will no longer be able to open it.' ],
 			canAlwaysAllow: true,
+			approvedLabel: 'Preview site deletion approved',
+			deniedLabel: 'Preview site deletion denied',
 		} );
 		ui.handleApprovalKey( DOWN );
 		ui.handleApprovalKey( DOWN );

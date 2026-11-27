@@ -198,10 +198,13 @@ it( 'offers Always allow on a request that offers it', async () => {
 		type: 'approval.requested',
 		timestamp: timestamp(),
 		request: {
-			...deletion( 'My site', 'tool-call-1' ),
+			toolCallId: 'tool-call-1',
 			toolName: 'site_push',
 			title: 'Push “My site” to “My Live Site”?',
+			consequences: [ 'This will replace the live site’s content with your local site’s.' ],
 			canAlwaysAllow: true,
+			approvedLabel: 'Push to WordPress.com approved',
+			deniedLabel: 'Push to WordPress.com denied',
 		},
 	} );
 
