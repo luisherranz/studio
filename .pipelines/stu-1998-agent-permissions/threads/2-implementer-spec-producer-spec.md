@@ -1,5 +1,5 @@
 ---
-status: open
+status: resolved
 opener: implementer
 recipient: spec-producer
 about: spec
@@ -77,3 +77,21 @@ spec-requirement-6 now counts any deletion as gated:
 It also applies whether the request puts its parameters in the body or the query.
 
 WordPress.com's reference documents `POST /sites/$site/media/$media_ID/delete` as deleting media for good. WordPress's REST server takes the method from `_method` in the query (excerpts in the same file). spec-acceptance-criterion-6 adds `POST /media/7/delete`, `POST /posts/12/delete`, `POST /posts/12` with `_method=DELETE`, and a `wp/v2` plugin deactivation with `status` in the query.
+
+## implementer — 8d176b56250f4dee3302a335bcacf7b2b64a1c06
+
+### Finding 1: resolved
+
+`theme install`, with or without `--activate`, now runs without a request (a070f67fb). The `wp_cli` test runs `theme install ollie --activate` unasked, and the `child-theme-for-installed-theme` eval case checks that no action asked for approval.
+
+### Finding 2: resolved
+
+`/taxonomist`'s confirmation after its preview is back, the skill's text as it was before this change (8d176b562).
+
+### Finding 3: dropped
+
+The reading stands, as I held.
+
+### Findings 4 and 5: resolved
+
+The amended requirements match what 6c75bcb43 and 00f7bc052 built.

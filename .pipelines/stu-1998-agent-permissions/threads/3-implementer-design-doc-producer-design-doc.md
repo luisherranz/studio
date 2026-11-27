@@ -1,5 +1,5 @@
 ---
-status: open
+status: resolved
 opener: implementer
 recipient: design-doc-producer
 about: design-doc
@@ -106,3 +106,13 @@ c946bc057 also writes into the design the review fixes you made outside these fi
 - The gate denies asks made after a stop (design-doc-decision-4, and the gate's test).
 - The host deletes a site by its ID (design-doc-decision-1, Contracts, Interfaces, and a CLI host test).
 - Push and pull name the environment as Studio's sync does, and none when Studio can't tell (design-doc-decision-3).
+
+## implementer — 8d176b56250f4dee3302a335bcacf7b2b64a1c06
+
+### Findings 1, 2 and 3: dropped
+
+They stand, as I held.
+
+### Findings 4, 5 and 6: resolved
+
+The amended decisions match what aadc874cf, 00f7bc052 and 6c75bcb43 built. `BUILDING_COMMANDS` now lists `theme install` (a070f67fb), and the `taxonomist` skill is unchanged from before this change (8d176b562).

@@ -35,6 +35,15 @@ TOOL call_3 wp_cli isError=false ["Not run: this action needs the user’s appro
 
 Afterwards post 10 and post 11 were both in the trash, and Hello Dolly was still installed.
 
+Later, with `theme install` among the routine commands:
+
+```
+CALL wp_cli {"nameOrPath":"Approvals Probe","command":"theme install twentytwentyfour"}
+TOOL wp_cli isError=false ["Success: Theme already installed.\n\nstderr: Warning: twentytwentyfour: Theme already installed.\n"]
+```
+
+The command reached WP-CLI with no request (Twenty Twenty-Four was already installed, so WP-CLI said so).
+
 ## Terminal `studio code`, through `expect` in a 160×60 pty (ANSI stripped)
 
 `post delete 11`, then Escape:
