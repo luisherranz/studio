@@ -547,12 +547,12 @@ describe( 'wp_cli', () => {
 				'All of the site’s content, users, and settings will be permanently deleted — this cannot be undone.',
 				'Any other sites using this installation will be erased too.',
 			],
+			// …and what the site `--url` picks owns, or where an uninstall runs, by its address.
 			[
-				'Uninstall the plugin “akismet” on “My Site”?',
+				'Uninstall the plugin “akismet” on “localhost:8881/sub”?',
 				'Any data the plugins delete when they uninstall will be permanently deleted — this cannot be undone.',
 				'The plugin files will stay.',
 			],
-			// …and what the site `--url` picks owns, by its address.
 			[
 				'Delete the option “blogname” on “localhost:8881/sub”?',
 				'The setting will be permanently deleted — this cannot be undone.',

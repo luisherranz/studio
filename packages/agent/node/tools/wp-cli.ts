@@ -466,7 +466,8 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 			);
 		case 'plugin delete':
 		case 'plugin uninstall': {
-			// `plugin uninstall --skip-delete` runs the plugins' uninstall procedures and keeps their files.
+			// `plugin uninstall --skip-delete` runs the plugins' uninstall procedures, in the context of the
+			// site `--url` picks, and keeps their files.
 			const keepsFiles = command === 'plugin uninstall' && has( 'skip-delete' );
 			const consequences = keepsFiles
 				? [
@@ -487,7 +488,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 				return ask(
 					keepsFiles
 						? /* translators: %s: site name */
-						  sprintf( __( 'Uninstall every plugin on “%s”?' ), siteName )
+						  sprintf( __( 'Uninstall every plugin on “%s”?' ), ownSiteName )
 						: /* translators: %s: site name */
 						  sprintf( __( 'Delete every plugin on “%s”?' ), siteName ),
 					...consequences
@@ -504,7 +505,7 @@ function describeCommand( args: string[], site: HostSite ): ApprovalAsk {
 									names.length
 								),
 								quoted( names ),
-								siteName
+								ownSiteName
 						  )
 						: sprintf(
 								/* translators: 1: quoted plugin names, 2: site name */
