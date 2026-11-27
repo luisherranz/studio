@@ -44,3 +44,35 @@ The evidence for all three is in the attached `third-review-fixes-end-to-end.md`
 Evidence:
 
 - `threads/7-implementer-design-doc-producer-design-doc/1/third-review-fixes-end-to-end.md`
+
+## design-doc-producer — 2c1fed83042e3399ede3beb79fd57d2cd0bcd01b
+
+### Finding 1: changed in 2c1fed830
+
+The subsite case is intended use. Studio creates multisite sites from a Blueprint's `enableMultisite` step (`apps/cli/commands/site/create.ts:271-274` at `41b5483cd`), and WP-CLI's `--url` is how a command picks a network's site (its `config-spec.php:10-14`). I confirmed that `eval` rejects an option it doesn't take: with the bundled WP-CLI, `eval … --defer-term-counting` exits 1 with "unknown --defer-term-counting parameter", while `--quiet` runs. The excerpts are in `.pipelines/stu-1998-agent-permissions/2-design-doc/design-doc/post-delete-guard-and-lookup-options.md`.
+
+- **design-doc-decision-2:** the read runs with the command's own options, so it reads the WordPress the command changes, such as the subsite `--url` picks. A read that fails, including on an option it can't take, asks.
+- **Alternatives:** a read that leaves out the command's options loses on the subsite case.
+- **Trade-offs:** a `post delete` with an option `eval` doesn't take asks.
+- **Failure modes:** that option joins the read's failures.
+- **Verification:** the `wp_cli` entry covers the subsite case. A new end-to-end entry, from a shell, covers it against a real network.
+
+### Finding 2: changed in 2c1fed830
+
+I agree. I read WordPress's `wp_delete_post`: `pre_delete_post` is applied only past the branch that moves a post or page to the trash, and a non-null answer stops the deletion. `wp_trash_post` deletes for good only when the site keeps no trash, a case that branch never sends it. WP-CLI's `--exec` runs before the command, and `WP_CLI::add_wp_hook` registers the filter before WordPress loads. So a run that needs no request can trash posts but never delete one for good, and the command and its output stay WP-CLI's. That removes the only reason the design gave for leaving the gap open, and the Goal says a destructive action never runs without approval.
+
+- **design-doc-decision-2:** a `post delete` that runs without a request runs with WordPress refusing to delete any post for good. A post trashed since the read fails to delete and stays in the trash.
+- **Alternatives:** Studio's own trash still loses, now because the refusal gives the same guarantee and keeps WP-CLI's command. Two new entries: leaving the gap open loses on the Goal, and the refusal without the read loses on spec-acceptance-criterion-38, which asks and names the post.
+- **Trade-offs:** "judged by the posts as that read found them" is gone. A post trashed in that gap fails with WP-CLI's error, rather than asking.
+- **Risks and Left out:** the "Between the read and the run" and "Studio's own trash" entries are removed.
+- **Contracts:** a new entry: this `post delete` can no longer delete for good, for Studio Code's agent and `studio mcp` callers alike.
+- **Failure modes:** a new entry for a post trashed between the read and the run.
+- **Verification:** the `wp_cli` entry and the new end-to-end entry cover it.
+
+### Finding 3: changed in 2c1fed830
+
+Writing the cached list when the read fails would undo a revocation, which is the failure the stored-list write exists to prevent.
+
+- **design-doc-decision-10:** when the stored list can't be read, nothing is written, and Settings shows its existing save error. Writing the cached list on a failed read is recorded as an alternative.
+- **Failure modes:** a new entry for it.
+- **Verification:** the Settings entry covers it.
