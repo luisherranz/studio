@@ -1,0 +1,43 @@
+Changed 84 JS/TS files and one stylesheet; application diff from the previously reviewed head: empty.
+oxlint: pass
+All matched files use Prettier code style!
+eslint: pass
+typecheck: pass
+knip: pass
+ Test Files  1 failed | 189 passed (190)
+      Tests  3 failed | 2108 passed (2111)
+Whole CLI suite:
+ FAIL  |cli| commands/site/tests/create-blueprint.e2e.test.ts > CLI e2e: studio site create --blueprint > creates a site from a Blueprint that installs and activates a theme
+Caused by: HTTP request failed: cURL error 35: Recv failure: Connection reset by peer. Method=GET, URL=https://downloads.wordpress.org/theme/twentytwentyone.2.9.zip
+ Test Files  1 failed | 10 passed (11)
+      Tests  1 failed | 62 passed (63)
+Whole Desktop suite:
+  1) apps/studio/e2e/app-settings.test.ts:32:6 › Studio settings › applies the color scheme and instructions, and keeps them across a restart 
+  2) apps/studio/e2e/app.test.ts:19:6 › Electron app › first launch welcomes, then opens Add site ──
+  3) apps/studio/e2e/blueprints.test.ts:29:6 › Blueprints › create site with a Blueprint that installs and activates a theme 
+  4) apps/studio/e2e/chat.test.ts:65:6 › Chat › attaches uploaded files to the draft ───────────────
+  5) apps/studio/e2e/import-export.test.ts:25:6 › Import / Export › reports a failed import of an invalid SQL file 
+  6) apps/studio/e2e/import-export.test.ts:54:6 › Export / Import round trip › exports a site and imports the export as a new site 
+  7) apps/studio/e2e/import-formats.test.ts:93:6 › Import backup formats › imports a new site from a backup file 
+  8) apps/studio/e2e/import.test.ts:48:6 › Import › import site from Jetpack backup ────────────────
+  9) apps/studio/e2e/ipc-bridge.test.ts:27:6 › IPC bridge › exposes ipcApi and ipcListener on the renderer via contextBridge 
+  10) apps/studio/e2e/localization.test.ts:40:6 › Localization › applies a language, right-to-left included, and keeps it across a restart 
+  11) apps/studio/e2e/publish.test.ts:43:6 › Publish › copies a preview link and opens its checkout 
+  12) apps/studio/e2e/sites.test.ts:82:6 › Sites › creates a site, previews it, and keeps it across relaunches 
+  13) apps/studio/e2e/sites.test.ts:151:2 › Sites › delete site but keep directory on disk ─────────
+  14) apps/studio/e2e/sites.test.ts:159:2 › Sites › delete site and remove directory from disk ─────
+  15) apps/studio/e2e/sites.test.ts:169:6 › Sites › adds a site from an existing WordPress directory and keeps its MySQL wp-config.php 
+  16) apps/studio/e2e/sites.test.ts:202:6 › Sites › duplicating from the sidebar copies all files and the thumbnail 
+  17) apps/studio/e2e/sites.test.ts:242:6 › Site settings › saves a rename and the debug log back to back, and manages the agent instructions file 
+  18) apps/studio/e2e/upgrade.test.ts:27:5 › starts the sites the previous version left running again after an update 
+  18 failed
+  8 did not run
+Affected agent evals:
+  ✓ 17 passed (80.95%)
+  ✗ 4 failed (19.05%)
+      - [pid=119][err] [1201/065432.782868:ERROR:base/i18n/icu_util.cc:237] Invalid file descriptor to ICU data received.
+      - [pid=119] <process did exit: exitCode=null, signal=SIGTRAP>
+Error: listen EADDRINUSE: address already in use 127.0.0.1:19900
+Standalone rerun (after eval finished), apps/cli/ai/tests/eval-port-range.test.ts:
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
