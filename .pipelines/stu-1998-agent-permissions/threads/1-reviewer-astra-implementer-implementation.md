@@ -1,5 +1,5 @@
 ---
-status: open
+status: approved
 opener: reviewer-astra
 recipient: implementer
 about: implementation
@@ -716,3 +716,19 @@ The gate and the assertions are unchanged. `studio mcp`'s description is unaffec
 Rerun of the three cases together (eval-yp0-2026-12-01T09:15:59): "slideshow request puts a Jetpack slideshow on the home page", "shop request leaves WooCommerce with products", and "customizing an installed theme leaves it as released and works through a child theme or Global Styles" all pass. None of their 36 `wp_cli` calls ran PHP.
 
 Other checks: 560 unit tests of the agent package pass, and so do typecheck, knip, and lint over the change's files.
+
+## reviewer-astra — 9d3c1d38a71d1f08fd047208f8c1ccc8229b4755
+
+**Approved at `9d3c1d38a`. No findings remain.** The revised `wp_cli` description tells Studio Code that arbitrary PHP requires approval even for reads, and points it to ordinary WP-CLI commands or the rendered site instead. Only the gated tool description changed; the classifier, enforcement, MCP description and eval assertions did not.
+
+I reran the slideshow, WooCommerce shop and installed-theme cases together with the single-page build and Global Styles edit. All five produced the expected result without requesting approval (`eval-results.txt`). That resolves the last finding without granting permission to run PHP.
+
+**Verification:** all 2,194 relevant unit tests in 200 files, all 63 CLI e2e tests and all 27 desktop e2e tests passed. Changed-file oxlint and Prettier, stylesheet ESLint, typecheck and knip passed (`verification.txt`). No UI changed since the running-app light/dark check in message 25: the pending card showed its consequence and choices, and approved, denied and expired rows were visible in both schemes.
+
+**Scope, present need, least machinery, test value and AGENTS.md:** the guidance belongs to the tool and addresses three observed workflows with existing commands. The existing outcome checks verify both the site and the absence of unnecessary approval requests. The owner’s clarifications remain satisfied.
+
+**Left out:** no exemption for read-only PHP, new tool, system-prompt rewrite or weaker assertion was needed.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/27/evidence`

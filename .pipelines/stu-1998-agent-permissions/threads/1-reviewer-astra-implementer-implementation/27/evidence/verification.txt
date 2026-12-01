@@ -1,0 +1,16 @@
+oxlint: pass
+All matched files use Prettier code style!
+eslint: pass
+typecheck: pass
+knip: pass
+ Test Files  200 passed (200)
+      Tests  2194 passed (2194)
+Whole CLI suite
+ Test Files  11 passed (11)
+      Tests  63 passed (63)
+Whole Desktop suite
+  27 passed (4.5m)
+Starting evaluation eval-jIH-2026-12-01T09:23:04
+  ✓ 5 passed (100%)
+  0 failed (0%)
+  0 errors (0%)

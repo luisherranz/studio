@@ -1,0 +1,10 @@
+PASS single-page-build-turn-cadence
+   no action asked for approval
+PASS jetpack-catchall-slideshow
+   no action asked for approval
+PASS woocommerce-shop-setup
+   no action asked for approval
+PASS child-theme-for-installed-theme
+   no action asked for approval
+PASS global-styles-db-override
+   no action asked for approval
