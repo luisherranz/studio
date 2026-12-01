@@ -805,7 +805,7 @@ export const runWpCliTool = defineTool(
 		annotations: REMOTE_OVERWRITE,
 		approvalNote: {
 			asked:
-				'Commands that only read, build the site, or move posts to the trash (`post delete` without `--force`) run at once; the user approves any other command when it runs, so never ask them to confirm it first.',
+				'Commands that only read, build the site, or move posts to the trash (`post delete` without `--force`) run at once. PHP code (`eval`, `eval-file`, `shell`, `--exec`, `--require`) always needs the user’s approval, even when it only reads or sets metadata, so for routine work use the command made for it, such as `post meta update` or `studio block-type list`, or check the rendered site instead. The user approves any other command when it runs, so never ask them to confirm it first.',
 		},
 	}
 );
