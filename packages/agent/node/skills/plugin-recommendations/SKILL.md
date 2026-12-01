@@ -49,7 +49,7 @@ wp_cli plugin list --status=active --format=json
 wp_cli studio block-type list
 ```
 
-4. If you expect a plugin block but it is missing, check whether the plugin uses modules or feature flags, then activate the relevant module.
+4. If you expect a plugin block but it is missing, check whether the plugin uses modules or feature flags, then activate the relevant module and list the blocks again with the same command.
 5. Use the registered block in editable block markup.
 6. Validate generated block markup with `validate_blocks`, passing `filePath` when the content lives in a file so safe editor fixes are applied automatically.
 
@@ -224,7 +224,7 @@ If the block you expect is not listed, the relevant Jetpack module is probably i
 wp_cli jetpack module list
 ```
 
-Then activate the needed module:
+Then activate the needed module, and list Jetpack's blocks again with the command above to confirm the block is registered:
 
 ```text
 wp_cli jetpack module activate <slug>
