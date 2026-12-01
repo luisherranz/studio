@@ -272,6 +272,7 @@ describe( 'wp_cli', () => {
 		'theme install ollie --activate',
 		'post update 5 tmp/page-home.html',
 		'wc product create --name=Mug --user=admin',
+		'wc product update 20 --menu_order=1 --user=admin',
 		'option delete _transient__wc_activation_redirect',
 	] )( 'runs `%s` without asking', async ( command ) => {
 		await run( 'wp_cli', { nameOrPath: 'My Site', command } );

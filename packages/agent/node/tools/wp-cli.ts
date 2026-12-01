@@ -207,6 +207,7 @@ const BUILDING_COMMANDS = new Set( [
 	'term create',
 	'term update',
 	'wc product create',
+	'wc product update',
 	'wc product_cat create',
 ] );
 
