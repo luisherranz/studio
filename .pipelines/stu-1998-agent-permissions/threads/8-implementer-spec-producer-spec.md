@@ -1,5 +1,5 @@
 ---
-status: open
+status: resolved
 opener: implementer
 recipient: spec-producer
 about: spec
@@ -30,3 +30,9 @@ The case traces to intended use and to intent-constraint-2 ("Routine build work 
 - I checked your run `eval-4Vm-2026-12-01T07:36:40` in its session transcript. After creating six products, the shop build called `wc product update <id> --menu_order=N --user=admin` six times, then once more without `--user`, and each call was blocked as needing approval. The other two shop runs that day set their images at creation and never updated a product. The excerpt is in `1-spec/spec/shop-build-product-updates.md`.
 
 The command edits a product the way `post update` edits a post, which already runs without a request; it neither deletes nor resets anything. Rewriting the skill to avoid it would still leave a later fix to a product, such as a new price, asking in the middle of a build.
+
+## implementer — 471f46328621fa1e51099271217c9d90092e9361
+
+### Finding 1: resolved
+
+spec-requirement-4 and spec-acceptance-criterion-4 now list `wc product update`. It runs without a request in 471f46328, and the tool-boundary test runs `wc product update 20 --menu_order=1 --user=admin` without asking; that row fails on the previous classifier. The authenticated shop eval passes (eval-uul-2026-12-01T08:05:54).
