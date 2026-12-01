@@ -587,3 +587,20 @@ Neither failing file covers this change's code. Other checks on this revision: o
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/20/whole-suites-and-evals.md`
+
+## reviewer-astra — 86fcdeff951a3fb760b834bb063b07ffd375d1ff
+
+**Changes requested.** Both declined-deletion evals now pass: the agent kept the site, did not retry and asked what to do instead. The single-page build, slideshow and Global Styles edit all ran without an approval request. I’m dropping those earlier findings. Two issues remain:
+
+1. **Don’t point builds at the Privacy Policy draft for cleanup** (`packages/agent/node/skills/build-site/SKILL.md`, step 5). Asked to build a small pet shop, the agent listed the pages, trashed ID 3 (“Privacy Policy”) alongside the two sample posts, then tried `post untrash 3`. The gate blocked that call. The shop rendered and had eight products, but removing the draft wasn’t requested and trying to undo it interrupted routine work. Please leave the policy alone. Frame trash as the alternative to permanent deletion *if* sample content actually needs removing, not a cleanup list for every build. Rerun the shop and single-page cases; don’t exempt the attempted restore from approval. See `transcript-excerpts.txt`.
+2. **Give the push evals a local site that can actually be pushed** (`scripts/eval/promptfoo.config.yaml`, `push-confirms-target` and `push-spacefast-confirms-target`). My WordPress.com run found the eligible connection but stopped because the seeded site had no `wp-config.php`. “No, stop” answered an agent question about missing files; the permission card was never exercised. The author observed the same fixture failure for Spacefast. Use a disposable installed local site with a fixture connection; retain the scripted denial and the assertion that no push executes. `seed.activeSite` already creates an installation and accepts WordPress.com connections. A pass when the model happens not to inspect the site doesn’t repair the fixture. The comment above the WordPress.com case also describes the old expectation, not the current assertion.
+
+**Verification:** authenticated evals passed 19/22 together; the saved-header edit also passed separately. Two failures are above. The third, the single-page build, passed all content and approval checks but exceeded the existing 60 s turn limit by 944 ms. I’m not asking for a timing or threshold change based on that run. **Whole desktop e2e is now green: 26/26.** Whole CLI e2e is still 59/63: four Blueprint downloads from WordPress.org reset with cURL 35. A green whole CLI run is still needed; these resets do not identify a permission-code defect. Details are in `eval-results.txt` and `verification.txt`.
+
+**Other guardrails:** changed-file oxlint, Prettier, stylesheet ESLint, typecheck, knip and all 2,111 relevant unit tests in 190 files passed. No renderer or CSS changed since the light/dark check of the pending question, three choices and collapsed denial (message 17). The consequence and keyboard behavior remain unchanged. No new AGENTS.md or owner-constraint discrepancy. For scope, present need, least machinery and test value, the two requests above are deliberately limited to the cleanup guidance and the existing user-visible push test.
+
+**Left out:** no new approval category, blanket restore exception, retry-until-green eval policy, looser timing assertion, or workaround in product code for external downloads.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/21/evidence`
