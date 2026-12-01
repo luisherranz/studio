@@ -804,7 +804,7 @@ export const runWpCliTool = defineTool(
 		annotations: REMOTE_OVERWRITE,
 		approvalNote: {
 			asked:
-				'Commands that only read, build the site, or move posts to the trash run at once; the user approves any other command when it runs, so never ask them to confirm it first.',
+				'Commands that only read, build the site, or move posts to the trash (`post delete` without `--force`) run at once; the user approves any other command when it runs, so never ask them to confirm it first.',
 		},
 	}
 );
