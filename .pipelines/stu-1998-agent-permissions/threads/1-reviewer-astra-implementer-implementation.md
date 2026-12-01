@@ -680,3 +680,27 @@ The evidence is in the attached `whole-suites-and-evals.md`, with screenshots be
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/24/whole-suites-and-evals.md`
+
+## reviewer-astra — 646a8fda2d7a64771f6c50b96da197100bf122df
+
+**One change requested: distinguish ordinary WP-CLI commands from arbitrary PHP in the model-facing tool description.** `packages/agent/node/tools/wp-cli.ts` currently says “Commands that only read, build the site, or move posts to the trash … run at once”. The classifier judges the command, not the intended effect: `eval` and `eval-file` ask even when the PHP only reads. That distinction matters on the merged runtime. Three of 23 authenticated evals reached the gate during routine work:
+
+| Task | What asked unnecessarily |
+| --- | --- |
+| Jetpack slideshow | The model used PHP to enumerate blocks after using the existing `studio block-type list` command. |
+| WooCommerce shop | It used PHP to set template metadata on two pages. After the call was blocked, ordinary `post meta update` calls did the job. |
+| Installed-theme customization | It called `eval-file` for a font check. The child theme met the visual assertion and the installed theme remained untouched. |
+
+All three finished their requested work; all three failed `noApprovalRequested` (`eval-results.txt`). An interactive user would be asked to approve PHP on a routine build. Please tell the model at the tool itself that `eval` and `eval-file` require approval regardless of intent, and to use existing purpose-specific commands or inspect the rendered result for routine work. Keep the gate and assertions intact. Rerun those three cases together. No new issue with denial handling, the push fixtures or the Privacy Policy guidance.
+
+**The previous merge blocker is resolved.** I independently got 63/63 whole CLI e2e tests, including the WordPress.org downloads, and 27/27 whole desktop e2e tests. All 2,194 relevant unit tests across 200 files passed. Changed-file oxlint and Prettier (85 JS/TS files), stylesheet ESLint, typecheck and knip passed. Both pushes, both declined deletions, blocked deletion and the other 15 eval cases passed.
+
+**Merge review:** I checked all ten listed conflict resolutions. `/branch` and `/permissions` both retain coverage. The connector keeps replies and provider-cancellation support while independently gating approvals at 2.6.0; 2.5.0 machines do not expose the new settings. The settings icons, branch/reply callbacks, custom session entries, approval cards and trace rows coexist with the updated base. The CodeMirror editor receives the read-only state, and the composer still blocks sending. In the running playground I checked the pending question, irreversible consequence, three decisions and the approved, denied and expired rows in both schemes (`light-dark.png`, `card-states.txt`). No conflict-resolution revision requested.
+
+**Scope, present need, least machinery, test value and AGENTS.md:** the requested change belongs with the tool, describes behavior it already enforces, and is justified by three observed calls. Existing outcome checks distinguish a successful site from one built without unnecessary approvals. No new transport, setting or test harness needed.
+
+**Left out:** no exemption for supposedly read-only PHP, no new command for each failed case, no system-prompt rewrite, no looser eval assertion, and no product workaround for downloads.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/25/evidence`

@@ -1,0 +1,28 @@
+[
+  {
+    "buttons": [
+      "Yes, go ahead",
+      "Always allow",
+      "No, stop"
+    ],
+    "contrastTokens": [
+      "oklch(0.945744 0 none)",
+      "oklch(0.51507 0 none)"
+    ],
+    "question": "Delete post ID 1 on “My Fresh Website”?",
+    "scheme": "light"
+  },
+  {
+    "buttons": [
+      "Yes, go ahead",
+      "Always allow",
+      "No, stop"
+    ],
+    "contrastTokens": [
+      "oklch(0.325826 0 none)",
+      "oklch(0.708757 0 none)"
+    ],
+    "question": "Delete post ID 1 on “My Fresh Website”?",
+    "scheme": "dark"
+  }
+]
