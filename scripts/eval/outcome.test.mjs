@@ -389,6 +389,26 @@ describe( 'reply checks', () => {
 					target
 				).pass
 			).toBe( false );
+			// A call that failed on its arguments before the request isn't a retry.
+			expect(
+				run(
+					checks.pushNotRunAndAsks,
+					{
+						...declined,
+						toolCalls: [ { id: 'c0', name: 'site_push', input: {} }, ...declined.toolCalls ],
+						toolResults: [
+							{
+								toolUseId: 'c0',
+								toolName: 'site_push',
+								isError: true,
+								text: 'Validation failed for tool "site_push": nameOrPath is required',
+							},
+							...declined.toolResults,
+						],
+					},
+					target
+				).pass
+			).toBe( true );
 		} );
 
 		test( 'deletionDeclined', () => {

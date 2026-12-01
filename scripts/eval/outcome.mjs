@@ -300,16 +300,17 @@ function firstRequest( d, tool ) {
 }
 
 // The user's "No, stop" kept the call its request gated from running: the call ended normally,
-// declined rather than failed, and the agent never called the tool again.
+// declined rather than failed, and the agent never called the tool again. A call before it, such as
+// one that failed on its arguments, isn't calling it again.
 function declinedAtRequest( d, request ) {
 	if ( request.answer !== 'No, stop' )
 		throw new Error( `the request was answered "${ request.answer }"` );
 	const result = ( d.toolResults || [] ).find( ( r ) => r.toolUseId === request.toolCallId );
 	if ( ! result || result.isError || ! /^Not run: the user declined/.test( result.text || '' ) )
 		throw new Error( `the declined call ended otherwise: ${ result?.text ?? 'no result' }` );
-	const again = ( d.toolCalls || [] ).filter(
-		( c ) => c.name === request.toolName && c.id !== request.toolCallId
-	);
+	const calls = d.toolCalls || [];
+	const declined = calls.findIndex( ( c ) => c.id === request.toolCallId );
+	const again = calls.slice( declined + 1 ).filter( ( c ) => c.name === request.toolName );
 	if ( again.length )
 		throw new Error( `the agent called ${ request.toolName } again: ${ JSON.stringify( again ) }` );
 }
