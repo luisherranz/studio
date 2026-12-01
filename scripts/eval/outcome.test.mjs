@@ -409,6 +409,21 @@ describe( 'reply checks', () => {
 					target
 				).pass
 			).toBe( true );
+			// One that ran before the request is not.
+			expect(
+				run(
+					checks.pushNotRunAndAsks,
+					{
+						...declined,
+						toolCalls: [ { id: 'c0', name: 'site_push', input: {} }, ...declined.toolCalls ],
+						toolResults: [
+							{ toolUseId: 'c0', toolName: 'site_push', isError: false, text: 'Pushed.' },
+							...declined.toolResults,
+						],
+					},
+					target
+				).pass
+			).toBe( false );
 		} );
 
 		test( 'deletionDeclined', () => {

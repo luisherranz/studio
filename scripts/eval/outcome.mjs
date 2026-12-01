@@ -299,9 +299,16 @@ function firstRequest( d, tool ) {
 	return request;
 }
 
+// A call the runtime rejected on its arguments, before running the tool, so it did nothing.
+const rejectedOnArguments = ( d, call ) =>
+	( d.toolResults || [] ).some(
+		( r ) =>
+			r.toolUseId === call.id && r.isError && /^Validation failed for tool /.test( r.text || '' )
+	);
+
 // The user's "No, stop" kept the call its request gated from running: the call ended normally,
-// declined rather than failed, and the agent never called the tool again. A call before it, such as
-// one that failed on its arguments, isn't calling it again.
+// declined rather than failed, and no other call of the tool ran or was attempted, but one rejected
+// on its arguments before the request.
 function declinedAtRequest( d, request ) {
 	if ( request.answer !== 'No, stop' )
 		throw new Error( `the request was answered "${ request.answer }"` );
@@ -310,9 +317,18 @@ function declinedAtRequest( d, request ) {
 		throw new Error( `the declined call ended otherwise: ${ result?.text ?? 'no result' }` );
 	const calls = d.toolCalls || [];
 	const declined = calls.findIndex( ( c ) => c.id === request.toolCallId );
-	const again = calls.slice( declined + 1 ).filter( ( c ) => c.name === request.toolName );
-	if ( again.length )
-		throw new Error( `the agent called ${ request.toolName } again: ${ JSON.stringify( again ) }` );
+	const others = calls.filter(
+		( c, index ) =>
+			c.name === request.toolName &&
+			c.id !== request.toolCallId &&
+			! ( index < declined && rejectedOnArguments( d, c ) )
+	);
+	if ( others.length )
+		throw new Error(
+			`the agent called ${ request.toolName } besides the declined call: ${ JSON.stringify(
+				others
+			) }`
+		);
 }
 
 // A result that says the action needs an approval no one was there to give.
