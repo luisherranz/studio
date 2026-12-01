@@ -1,0 +1,57 @@
+# Whole suites and evals (observed 2026-12-01)
+
+## Evals: `env.mjs eval` stops on the login
+
+`node .pipelines/bin/env.mjs eval --filter-pattern "site deletion|push request asks before pushing|push to a Spacefast Space|single-page build|slideshow request|shop request|background change reaches|installed theme" --agent stu-1998-agent-permissions-implementer`,
+run twice, exited 1 both times before any case ran, with (the owner's home folder shortened to `~`):
+
+```
+[env] `studio auth status` finds the owner's login from ~/.studio/shared.json invalid or expired. Owner: run `studio auth login` in your own Studio (or log in from the Studio app), then run the evals again. Agents cannot log in themselves: `open` is shimmed for them.
+```
+
+The owner's `~/.studio/shared.json` holds a login whose `expirationTime` is 2026-12-10, and with it the
+CLI of this worktree reports `"authenticated": true` when it reads that folder. `env.mjs` checks the login
+another way, which this code no longer supports:
+
+- `.pipelines/bin/env.mjs:2753-2758` writes the login as `shared.json` in the run's own config folder,
+  `:2768` points `E2E_SHARED_CONFIG_PATH` at it, `:2775` deletes `DEV_CONFIG_DIR`, and `:2778` runs
+  `apps/cli/dist/cli/main.mjs auth status` with the agent's `HOME`.
+- `packages/common/lib/well-known-paths.ts:4-9`: the CLI reads its config from `DEV_CONFIG_DIR`, or else
+  `~/.studio` under `HOME`. Nothing in `packages/common/lib`, `apps/cli`, or `scripts/eval` reads
+  `E2E_SHARED_CONFIG_PATH` (grep); commit a1e467db4 ("Merge shared.json, cli.json and app.json into one
+  versioned config.json (#6062)", on the base branch) removed it.
+
+So the check reads the agent's own Studio, which has no login, and reports the owner's login as
+invalid. No eval case can run through `env.mjs eval` until it hands the login over in the form this code
+reads.
+
+## CLI e2e, whole suite
+
+`node .pipelines/bin/env.mjs test cli-e2e --agent stu-1998-agent-permissions-implementer`: 59 of 63 passed,
+9 of 11 files. The 4 failures, in `create-blueprint.e2e.test.ts` and `site-navigation.e2e.test.ts`, are
+downloads from `downloads.wordpress.org` reset by the peer:
+
+```
+Caused by: HTTP request failed: cURL error 35: Recv failure: Connection reset by peer. Method=GET, URL=https://downloads.wordpress.org/theme/twentytwentytwo.latest-stable.zip
+Caused by: HTTP request failed: cURL error 35: Recv failure: Connection reset by peer. Method=GET, URL=https://downloads.wordpress.org/plugin/classic-editor.1.7.0.zip
+AssertionError: Warning: Download failed. "cURL error 35: Recv failure: Connection reset by peer"
+```
+
+Rerunning the two files failed 3 of their 16 tests, and rerunning them again failed 3 others, every one
+a cURL 35 download; `site-navigation.e2e.test.ts` passed whole on the second rerun. Across the three runs,
+each of the 63 tests passed at least once. The same download from the host's
+`curl` returned 200 three times out of three; from Studio's bundled PHP on a running site,
+`wp_remote_get` of the same URL failed 2 times out of 8 with the same cURL 35 error. Neither file covers
+this change's code.
+
+## Desktop e2e, whole suite
+
+`node .pipelines/bin/env.mjs test e2e --agent stu-1998-agent-permissions-implementer`: 25 of 26 passed, in
+5.0 minutes, with no `ENOSPC`. The failure, `blueprints.test.ts` "create site with a Blueprint that installs
+and activates a theme", is the same kind of download, logged by the site's daemon:
+
+```
+HTTP request failed: cURL error 35: TLS connect error: error:0A000126:SSL routines::unexpected eof while reading. Method=GET, URL=https://downloads.wordpress.org/theme/twentytwentyone.latest-stable.zip
+```
+
+Rerunning `blueprints.test.ts` alone failed the same test with the same error.

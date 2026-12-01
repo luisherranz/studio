@@ -65,7 +65,9 @@ status: done
 
 ## Remaining
 
-- Nothing within this seat. The eval cases need a human run: the owner's WordPress.com login is still expired (`node .pipelines/bin/env.mjs eval` reported again "`studio auth status` finds the owner's login … invalid or expired"), and agents cannot log in. Flagged cases: "declined site deletion leaves the site", "declined site deletion that asked to trash the files says they go to the trash", "site deletion with no one to approve it is blocked", "push request asks before pushing", "push to a Spacefast Space asks before publishing" (the push description's order changed too), "single-page build leaves a working site in its own theme, built from DESIGN.md", "slideshow request puts a Jetpack slideshow on the home page", "shop request leaves WooCommerce with products", "background change reaches Global Styles saved in the Site Editor", and "customizing an installed theme leaves it as released and works through a child theme or Global Styles" (now with the no-request check). Run them with `npm run eval -- --filter-pattern "site deletion|push request asks before pushing|push to a Spacefast Space|single-page build|slideshow request|shop request|background change reaches|installed theme"`.
+- Nothing within this seat's code. Two checks can't go green here:
+  - The evals: `node .pipelines/bin/env.mjs eval` stops before any case, saying the owner's login is invalid or expired, though the owner's login is current. It hands the login over as `shared.json` through `E2E_SHARED_CONFIG_PATH`, which this code no longer reads since a1e467db4, so its `auth status` check reads the agent's own logged-out Studio (`notes/whole-suites-and-evals.md`). Cases to run once it can: "declined site deletion leaves the site", "declined site deletion that asked to trash the files says they go to the trash", "site deletion with no one to approve it is blocked", "push request asks before pushing", "push to a Spacefast Space asks before publishing", "single-page build leaves a working site in its own theme, built from DESIGN.md", "slideshow request puts a Jetpack slideshow on the home page", "shop request leaves WooCommerce with products", "background change reaches Global Styles saved in the Site Editor", "customizing an installed theme leaves it as released and works through a child theme or Global Styles", and the routing cases that load `plugin-recommendations` or `block-content`, whose skill bodies changed.
+  - The whole CLI and Desktop e2e suites fail only on downloads from WordPress.org reset with cURL 35 (Failures not mine).
 
 ## Decisions
 
@@ -108,9 +110,13 @@ status: done
 
 ## Failed approaches
 
+- Running the CLI as `node apps/cli/dist/cli/main.mjs` rather than through `env.mjs studio` uses the owner's `~/.studio`: an `auth status` run that way imported the owner's legacy `shared.json`, `cli.json` and `app.json` into `config.json` and left the stubs the owner's older Studio refuses. The originals were restored from the import's `legacy-config/` copy and the import's output moved out of `~/.studio`. Always go through `env.mjs`.
+
 - The first always-allow cascade computed the other pending requests of the tool only at decision time; a call that read the preference while the choice was being stored then waited forever (a pi-runtime test timed out under load). Fixed by letting calls of a tool being stored run.
 
 ## Failures not mine
+
+- Whole suites on 2026-12-01: CLI e2e 59/63, Desktop e2e 25/26. Every failure, and every failure of three reruns, is a download from `downloads.wordpress.org` reset with cURL 35 inside Studio's PHP (2 of 8 plain `wp_remote_get` calls of one zip failed the same way on a running site, while the host's `curl` fetched it 3 of 3); each of the 63 CLI tests passed in at least one run (`notes/whole-suites-and-evals.md`).
 
 - Desktop e2e `chat.test.ts › attaches uploaded files to the draft` failed once (the attachment's preview trigger intercepted the click on "Remove attachment") and passed on rerun with no change to the composer's attachments; it passed again after the review fixes.
 - reviewer-astra reports Desktop e2e startup-UI waits (4 failed, all passed on rerun) and 16 failures in a broad parallel unit run that passed on a serial rerun, all on unchanged code.

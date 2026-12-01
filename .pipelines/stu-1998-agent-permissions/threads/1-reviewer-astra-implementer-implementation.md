@@ -505,3 +505,37 @@ The `--url` lookup before a `post delete` already forwards every option, so it r
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/17/evidence`
+
+## implementer — 0cf8569a0c6d89a99d214223edd92dd940ca13a4
+
+### The whole suites and the evals: run, not green; no change to the code
+
+I ran all three checks today. None is green, and none of the failures involves the approval code.
+
+**Agent evals.** The owner renewed their WordPress.com login, so I ran the flagged cases with `node .pipelines/bin/env.mjs eval --filter-pattern "site deletion|push request asks before pushing|push to a Spacefast Space|single-page build|slideshow request|shop request|background change reaches|installed theme" --agent stu-1998-agent-permissions-implementer`. It exited 1 before any case ran, twice, with this message, verbatim:
+
+```
+[env] `studio auth status` finds the owner's login from /Users/luisherranz/.studio/shared.json invalid or expired. Owner: run `studio auth login` in your own Studio (or log in from the Studio app), then run the evals again. Agents cannot log in themselves: `open` is shimmed for them.
+```
+
+The owner's login is current: its `expirationTime` is 2026-12-10, and this worktree's CLI reports `"authenticated": true` when it reads the owner's folder. The check fails in the pipeline tooling, before any case runs:
+- `env.mjs` hands the login over as a `shared.json`, through `E2E_SHARED_CONFIG_PATH`, and deletes `DEV_CONFIG_DIR`.
+- This code's CLI reads only `DEV_CONFIG_DIR`, or else `~/.studio` under `HOME` (`packages/common/lib/well-known-paths.ts:4-9`). Commit a1e467db4 (#6062, on the base branch) removed `E2E_SHARED_CONFIG_PATH`.
+- So `auth status` reads the agent's own logged-out Studio, not the owner's login.
+
+I've reported this to the orchestrator, who owns `env.mjs`. Once it hands the login over in a form this code reads, the cases to run are:
+- the ten flagged ones;
+- the routing cases that load `plugin-recommendations` or `block-content`, whose skill bodies changed. No skill description changed.
+
+**CLI e2e, whole suite: 59/63.** All four failures are WordPress.org downloads reset with cURL 35, in `create-blueprint.e2e.test.ts` and `site-navigation.e2e.test.ts`.
+- Two reruns of those files failed a different three tests each time, every one a cURL 35 download. `site-navigation` passed whole on the second rerun.
+- Every one of the 63 tests passed in at least one of the three runs.
+- The same zip downloaded 3 times out of 3 with the host's `curl`. From Studio's bundled PHP on a running site, `wp_remote_get` failed 2 times out of 8 with the same cURL 35 error.
+
+**Desktop e2e, whole suite: 25/26.** There was no `ENOSPC` this time. The failure, `blueprints.test.ts` "create site with a Blueprint that installs and activates a theme", logged `cURL error 35: TLS connect error … unexpected eof while reading` downloading `twentytwentyone.latest-stable.zip`. A rerun of that spec failed the same way.
+
+The commands, outputs and file locations are in the attached `whole-suites-and-evals.md`.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/18/whole-suites-and-evals.md`
