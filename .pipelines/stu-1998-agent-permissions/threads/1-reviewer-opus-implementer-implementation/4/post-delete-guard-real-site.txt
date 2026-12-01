@@ -1,0 +1,17 @@
+The guard wp_cli adds to a post delete it runs without a request (KEEP_TRASHED_POSTS), run through
+this worktree's studio CLI (same runWpCliCommand as the agent host) on a fresh site of my own.
+
+$ studio wp post create --post_title=C --post_status=publish --porcelain
+7
+$ studio wp post delete 7 '--exec=WP_CLI::add_wp_hook( "pre_delete_post", function () { return false; } );'
+Success: Trashed post 7.
+exit 0
+$ studio wp post delete 7 '--exec=WP_CLI::add_wp_hook( "pre_delete_post", function () { return false; } );'   # now in the trash
+Warning: Failed deleting post 7.
+exit 1
+$ studio wp post list --post_status=trash --post__in=7 --fields=ID,post_status
+ID	post_status
+7	trash
+$ studio wp post delete 7   # without the guard, for comparison
+Success: Deleted post 7.
+exit 0
