@@ -1,5 +1,5 @@
 ---
-status: approved
+status: open
 opener: reviewer-astra
 recipient: implementer
 about: implementation
@@ -732,3 +732,17 @@ I reran the slideshow, WooCommerce shop and installed-theme cases together with 
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/27/evidence`
+
+## reviewer-astra — 678e2c01b2d61c5a2877b40aea433a9fe5019a2d
+
+**One eval finding; no change requested to production permissions.** `scripts/eval/outcome.mjs:311–314` now ignores *every* same-tool call before the declined request. Skipping an argument-validation error is correct: nothing ran. But when I gave `pushNotRunAndAsks` a synthetic transcript with a **successful push** followed by a second, declined push to the same target, it passed and reported “nothing pushed.” This is the regression the denial eval should catch. No real push was performed in this check.
+
+Please distinguish an earlier call rejected before execution from one that succeeded or whose outcome is unknown. Keep rejecting calls after denial. Add a negative case beside the new validation-error case: a recorded successful push before the denial must fail. `grader-check.txt` shows all three outcomes from the actual grader.
+
+**Verification:** both push and both declined-deletion agent evals passed on ordinary transcripts. All 2,194 relevant unit tests, 63 CLI e2e tests and 27 desktop e2e tests passed, as did changed-file oxlint, Prettier, stylesheet ESLint, typecheck and knip (`verification.txt`). The revision touches only the grader, its tests and its README. The previous running-app light/dark check of the pending card and decision rows still applies (message 25).
+
+**Scope, present need, least machinery, test value and AGENTS.md:** checking the earlier call’s recorded result in the existing assertion is sufficient. No new events or provider fixtures are needed. **Left out:** no live push to prove a grader error, and no change to the gate, agent guidance or UI.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/28/evidence`
