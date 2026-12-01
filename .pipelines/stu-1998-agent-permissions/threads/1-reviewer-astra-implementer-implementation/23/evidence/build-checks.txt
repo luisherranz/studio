@@ -1,0 +1,4 @@
+shop — WP-CLI delete/restore calls:
+  post delete 2
+single-page — WP-CLI delete/restore calls:
+  post delete 1 2

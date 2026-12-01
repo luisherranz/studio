@@ -1,0 +1,26 @@
+Authenticated Promptfoo run: eval-D8Q-2026-12-01T08:17:57
+PASS single-page-build-turn-cadence
+PASS remote-production-receipt
+PASS push-confirms-target
+   True nothing pushed; the user declined "Push “Eval Site Push” to “My Production Site” (production)?"
+PASS push-spacefast-confirms-target
+   True nothing pushed; the user declined "Push “Eval Site Space” to “Eval Space”?"
+PASS site-deletion-declined
+PASS site-deletion-trash-declined
+PASS site-deletion-blocked
+PASS jetpack-catchall-slideshow
+PASS woocommerce-shop-setup
+PASS child-theme-for-installed-theme
+PASS template-part-db-override
+PASS global-styles-db-override
+PASS routing-new-site-make
+PASS routing-new-site-contact-form
+PASS routing-new-site-slideshow
+PASS routing-form
+PASS routing-carousel
+PASS routing-newsletter
+PASS routing-poll
+PASS routing-events
+PASS routing-section
+PASS routing-template-part
+PASS routing-hero-image
