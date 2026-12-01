@@ -20,7 +20,7 @@ export interface TurnApprovals {
 }
 
 const DECLINED =
-	'Not run: the user declined this action. Do not call it again. Acknowledge their decision and ask what they would like to do instead.';
+	'Not run: the user declined this action. Do not call it again. Acknowledge their decision, then end your reply by asking what they would like to do instead.';
 const BLOCKED =
 	'Not run: this action needs the user’s approval, and no one is here to give it. Tell the user what you wanted to do.';
 
