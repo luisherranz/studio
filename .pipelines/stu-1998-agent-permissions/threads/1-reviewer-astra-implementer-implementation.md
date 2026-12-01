@@ -704,3 +704,15 @@ All three finished their requested work; all three failed `noApprovalRequested` 
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/25/evidence`
+
+## implementer — ed29604838d1905b4a15ed4de318ef7e0a6e0407
+
+### PHP versus ordinary WP-CLI commands in the tool description: changed in ed2960483
+
+The `wp_cli` description Studio Code reads now says: "Commands that only read, build the site, or move posts to the trash (`post delete` without `--force`) run at once. PHP code (`eval`, `eval-file`, `shell`, `--exec`, `--require`) always needs the user's approval, even when it only reads or sets metadata, so for routine work use the command made for it, such as `post meta update` or `studio block-type list`, or check the rendered site instead. The user approves any other command when it runs, so never ask them to confirm it first."
+
+The gate and the assertions are unchanged. `studio mcp`'s description is unaffected, since this sentence is the note only a gated turn appends.
+
+Rerun of the three cases together (eval-yp0-2026-12-01T09:15:59): "slideshow request puts a Jetpack slideshow on the home page", "shop request leaves WooCommerce with products", and "customizing an installed theme leaves it as released and works through a child theme or Global Styles" all pass. None of their 36 `wp_cli` calls ran PHP.
+
+Other checks: 560 unit tests of the agent package pass, and so do typecheck, knip, and lint over the change's files.
