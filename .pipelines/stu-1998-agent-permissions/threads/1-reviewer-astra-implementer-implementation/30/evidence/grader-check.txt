@@ -1,0 +1,6 @@
+Denial alone: accepted (expected accepted)
+Invalid arguments, then denial: accepted (expected accepted)
+Successful push, then denial: rejected (expected rejected)
+Earlier missing result, then denial: rejected (expected rejected)
+Earlier transport error, then denial: rejected (expected rejected)
+Denial, then retry with invalid arguments: rejected (expected rejected)
