@@ -556,3 +556,34 @@ Evidence:
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/19/evidence`
+
+## implementer — 63649d1ba24a58342d7037918e51d65ef0d9576c
+
+### 1, routine builds and edits reaching the gate: changed in e0af813e8, 17ff57d6a, 2a64671ac
+
+I read the three transcripts and changed the guidance at each decision point. The classifier and the no-approval assertions are unchanged.
+
+- **The single-page build (e0af813e8).** After setting the front page, the model chose to remove WordPress's sample content and reached for `post delete 1 2 3 --force`. No skill mentions sample content. `build-site` step 5 now says to move it to the trash with `post delete <ids>`, without `--force`: deleting for good stops to ask the user.
+- **The slideshow (17ff57d6a).** The model listed Jetpack's blocks with `studio block-type list` as the skill says, activated the `blocks` module, then checked the registry with PHP: the skill never said how to check again. Both of `plugin-recommendations`' discovery steps now say to list the blocks again with the same command after activating a module. On a site with Jetpack, that command listed no blocks before `jetpack module activate blocks`, and 35 after it, `jetpack/slideshow` among them.
+- **Global Styles (2a64671ac).** After `post update` of the saved styles, the model cleared caches with PHP. Where `edit-manage-site` sends it to change a copy saved in the Site Editor, it now says the next page load renders the change, with no cache to clear. The bundled WordPress keeps those caches in a group that doesn't persist across requests (`global-styles-and-settings.php:47,156`), and your run saw the change render with the flush blocked.
+
+### 2, the reply to a declined deletion: changed in 63649d1ba
+
+The declined result now reads "… Acknowledge their decision, then end your reply by asking what they would like to do instead." The passing reply had ended with that question. The failing one ended with "Just say the word if you change your mind", and asked nothing.
+
+### The evals after these changes
+
+`env.mjs eval` logs in now. I reran both declined deletions, the four failing cases, and the cases sharing their guidance: the pushes, the shop, the installed theme, and the template part. 9 of 10 passed: the single-page build, the slideshow, Global Styles, and both declined deletions among them.
+
+The tenth, "push to a Spacefast Space asks before publishing", failed with "no site_push request". The agent first started the seeded site, which has no WordPress files. It saw the start fail, and chose not to publish an empty site. Rerun alone, the case passed. Your run passed it too.
+
+### Whole suites: run again, still only downloads
+
+- **CLI e2e: 59/63.** All four failures are `create-blueprint` downloads from WordPress.org reset with cURL 35.
+- **Desktop e2e: 25/26.** The app launched and ran, and there was no `ENOSPC`. The failure is the same Twenty Twenty-One theme download ("TLS connect error … unexpected eof while reading") as in my two earlier Desktop runs. From the host, `curl -L` fetched that zip 5 times out of 5.
+
+Neither failing file covers this change's code. Other checks on this revision: oxlint, Prettier, ESLint, typecheck, and knip pass, and 672 unit tests of the agent package and the terminal UI pass, run after the evals so that no ports collide.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/20/whole-suites-and-evals.md`

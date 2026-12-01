@@ -55,3 +55,35 @@ HTTP request failed: cURL error 35: TLS connect error: error:0A000126:SSL routin
 ```
 
 Rerunning `blueprints.test.ts` alone failed the same test with the same error.
+
+## After the guidance changes (later the same day)
+
+`env.mjs eval` now logs in (fixed on the base branch, f8d7dcadb). The four cases that failed in the review's
+authenticated run, and the cases sharing their guidance, run together:
+
+```
+node .pipelines/bin/env.mjs eval --filter-pattern "single-page build|slideshow request|shop request|background change reaches|header change reaches|declined site deletion|push request asks before pushing|push to a Spacefast Space|installed theme" --agent stu-1998-agent-permissions-implementer
+single-page-build-turn-cadence   pass
+push-confirms-target             pass
+push-spacefast-confirms-target   fail  "no site_push request: []"
+site-deletion-declined           pass
+site-deletion-trash-declined     pass
+jetpack-catchall-slideshow       pass
+woocommerce-shop-setup           pass
+child-theme-for-installed-theme  pass
+template-part-db-override        pass
+global-styles-db-override        pass
+```
+
+In the Spacefast case the agent started the seeded site first, which has no WordPress files, saw it fail,
+and chose not to publish an empty site, so it never called `site_push`. Rerun alone, it passed.
+
+The bundled WordPress keeps the Global Styles caches in the `theme_json` group, "non-persistent across
+requests" (`wp-includes/global-styles-and-settings.php:47,156`), and a Studio site has no object cache
+drop-in. On a site with Jetpack active, `studio block-type list --namespace=jetpack --inserter` listed no
+blocks before `jetpack module activate blocks`, and 35 after it, `jetpack/slideshow` among them.
+
+Whole suites again: CLI e2e 59/63, its 4 failures every `create-blueprint` download reset with cURL 35;
+Desktop e2e 25/26, its failure the same Twenty Twenty-One download ("TLS connect error … unexpected eof
+while reading"), as in both earlier Desktop runs. From the host, `curl -L` fetched that zip 5 times out of 5
+(200, 2,800,762 bytes).

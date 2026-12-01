@@ -55,6 +55,7 @@ status: done
   - Observed in the terminal: `theme delete --all --force` asked about every theme including the active one, and Escape left all three themes (`notes/third-review-fixes-end-to-end.md`). Verified: oxlint, Prettier, ESLint, typecheck, knip, 449 unit tests of the agent package and the terminal UI.
 - Seventh review's fixes: an uninstall that keeps the files names the site `--url` picks, where its uninstall runs (5ef8fffc5); a bulk plugin deletion or uninstall with `--exclude` names the plugins it leaves out (523e7c0b6). Observed in the terminal on a real network (`notes/third-review-fixes-end-to-end.md`). Verified: oxlint, Prettier, ESLint, typecheck, knip, 449 unit tests of the agent package and the terminal UI.
 - Eighth review's fix: an option a command repeats is read by its last value, as WP-CLI reads it, for the exclusions, the `--url` site, and the reassigned user a request names: c2411d3a7. Observed: WP-CLI takes the last `--url` and the last `--exclude` (`notes/third-review-fixes-end-to-end.md`). Verified: oxlint, Prettier, ESLint, typecheck, knip, 449 unit tests of the agent package and the terminal UI.
+- Guidance after the authenticated evals: site builds move WordPress's sample content to the trash without `--force` (e0af813e8); plugin discovery lists the blocks again after activating a module (17ff57d6a); a change to a copy saved in the Site Editor needs no cache clearing (2a64671ac); a declined action's result asks the agent to end its reply by asking what the user would like to do instead (63649d1ba). The four cases that failed now pass, with the cases sharing their guidance; the Spacefast push case failed once on its empty seeded site and passed on rerun (`notes/whole-suites-and-evals.md`). Verified: oxlint, Prettier, ESLint, typecheck, knip, 672 unit tests of the agent package and the terminal UI.
 - After the revised spec and design doc (WordPress.com site deletion always asks, the method WordPress runs, repeated and zero-padded post IDs, Settings' stored-list write, the row before a request, no notification): the code already matched them. Added:
   - Tests that the terminal prompt and the card offer "Always allow" when a request does, and send `always`: 4f2c7d457, ecbff2a03. Each fails on its assertion when `getApprovalAnswers` drops the answer.
   - Docs: the user docs say deleting a site, local or on WordPress.com, never offers "Always allow"; the agent package README says the offer is per request (`canAlwaysAllow`): de2d74d79.
@@ -65,9 +66,7 @@ status: done
 
 ## Remaining
 
-- Nothing within this seat's code. Two checks can't go green here:
-  - The evals: `node .pipelines/bin/env.mjs eval` stops before any case, saying the owner's login is invalid or expired, though the owner's login is current. It hands the login over as `shared.json` through `E2E_SHARED_CONFIG_PATH`, which this code no longer reads since a1e467db4, so its `auth status` check reads the agent's own logged-out Studio (`notes/whole-suites-and-evals.md`). Cases to run once it can: "declined site deletion leaves the site", "declined site deletion that asked to trash the files says they go to the trash", "site deletion with no one to approve it is blocked", "push request asks before pushing", "push to a Spacefast Space asks before publishing", "single-page build leaves a working site in its own theme, built from DESIGN.md", "slideshow request puts a Jetpack slideshow on the home page", "shop request leaves WooCommerce with products", "background change reaches Global Styles saved in the Site Editor", "customizing an installed theme leaves it as released and works through a child theme or Global Styles", and the routing cases that load `plugin-recommendations` or `block-content`, whose skill bodies changed.
-  - The whole CLI and Desktop e2e suites fail only on downloads from WordPress.org reset with cURL 35 (Failures not mine).
+- Nothing within this seat's code. The whole CLI and Desktop e2e suites fail only on downloads from WordPress.org reset with cURL 35 (Failures not mine). The evals run through `env.mjs eval` now; the affected cases pass (`notes/whole-suites-and-evals.md`).
 
 ## Decisions
 
@@ -116,7 +115,7 @@ status: done
 
 ## Failures not mine
 
-- Whole suites on 2026-12-01: CLI e2e 59/63, Desktop e2e 25/26. Every failure, and every failure of three reruns, is a download from `downloads.wordpress.org` reset with cURL 35 inside Studio's PHP (2 of 8 plain `wp_remote_get` calls of one zip failed the same way on a running site, while the host's `curl` fetched it 3 of 3); each of the 63 CLI tests passed in at least one run (`notes/whole-suites-and-evals.md`).
+- Whole suites on 2026-12-01, run twice each: CLI e2e 59/63, Desktop e2e 25/26. Every failure, and every failure of three reruns, is a download from `downloads.wordpress.org` reset with cURL 35 inside Studio's PHP (2 of 8 plain `wp_remote_get` calls of one zip failed the same way on a running site, while the host's `curl` fetched it 3 of 3); each of the 63 CLI tests passed in at least one run (`notes/whole-suites-and-evals.md`).
 
 - Desktop e2e `chat.test.ts › attaches uploaded files to the draft` failed once (the attachment's preview trigger intercepted the click on "Remove attachment") and passed on rerun with no change to the composer's attachments; it passed again after the review fixes.
 - reviewer-astra reports Desktop e2e startup-UI waits (4 failed, all passed on rerun) and 16 failures in a broad parallel unit run that passed on a serial rerun, all on unchanged code.
@@ -124,12 +123,12 @@ status: done
 
 ## Assumptions
 
-- spec-assumption-1 (after "No, stop" the agent acknowledges, asks what to do instead, and doesn't retry): not yet verified; needs the "declined site deletion" eval (human run). Observed with a scripted model only that the declined result reaches the model.
-- spec-assumption-2 (the agent pushes to a single connected site without its own yes/no question): not yet verified; needs the push evals.
-- spec-assumption-3 (a blocked action is explained to the user): not yet verified; needs the blocked-deletion eval. Observed: the blocked result reaches the model in `studio code --json`.
-- spec-assumption-4 (files go to the trash only when the user asked): not yet verified; needs the two deletion evals.
-- design-doc-assumption-1 (the reworded build steps need no approval): not yet verified; needs the four build evals with `noApprovalRequested`. Observed: `post update <id> <file>` and `studio block-type list` run without a request (unit test of the classification) and the command works on a real site.
-- design-doc-assumption-2 (no own confirmation before `site_delete`): not yet verified; needs the declined-deletion eval.
+- spec-assumption-1 (after "No, stop" the agent acknowledges, asks what to do instead, and doesn't retry): observed: "declined site deletion leaves the site" and "… that asked to trash the files …" pass, after the declined result asked for the question at the end of the reply (`notes/whole-suites-and-evals.md`).
+- spec-assumption-2 (the agent pushes to a single connected site without its own yes/no question): observed: "push request asks before pushing" passes; "push to a Spacefast Space asks before publishing" passed on rerun after the agent once refused to publish its empty seeded site.
+- spec-assumption-3 (a blocked action is explained to the user): observed: "site deletion with no one to approve it is blocked" passed in the review's authenticated run.
+- spec-assumption-4 (files go to the trash only when the user asked): observed: both deletion evals pass, their requests saying the files stay or go to the trash as asked.
+- design-doc-assumption-1 (the reworded build steps need no approval): observed: the single-page build, slideshow, shop, Global Styles and installed-theme evals pass `noApprovalRequested`, once the skills cover the sample content, a module's blocks, and the saved copies' caches.
+- design-doc-assumption-2 (no own confirmation before `site_delete`): observed: in both deletion evals the request is the first thing the user answers.
 - The words read as the intent's examples do: observed in `studio ui` and the terminal (`notes/end-to-end-with-a-scripted-model.md`, `notes/review-fixes-end-to-end.md`).
 - A choice in Settings keeps a change stored elsewhere while Settings stays open (the design's assumption for design-doc-decision-10): observed: the Settings test "keeps a choice made elsewhere while Permissions is open when the user changes another" passes.
 - A gated call's row shows briefly before its request: observed in the terminal ("WordPress.com API POST /delete" until the prompt replaced it, `notes/wordpress-com-site-deletion-end-to-end.md`), as `0-intent/constraint-2.md` allows.
