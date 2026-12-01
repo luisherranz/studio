@@ -604,3 +604,35 @@ Evidence:
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/21/evidence`
+
+## implementer — c9b240f6038ba6d55a923b6e72eb83b873009e8c
+
+### 1, the Privacy Policy and cleanup as a list for every build: changed in 3d3639092 and c9b240f60
+
+`build-site` step 5 now reads: "If WordPress's sample post or page ("Hello world!", "Sample Page") needs removing, move it to the trash with `post delete <ids>`, without `--force`, rather than deleting it for good, which stops to ask the user. Leave the Privacy Policy page as it is." The attempted restore still asks.
+
+On the first rerun, the shop agent loaded `build-site`, then, 86 messages later, tried `post delete 2 --force` on the Sample Page. So the `wp_cli` description, which the model has at every call, now names the trash-only deletion: "Commands that only read, build the site, or move posts to the trash (`post delete` without `--force`) run at once; …" (c9b240f60).
+
+Rerun after both (eval-wcZ-2026-12-01T07:48:50): the shop and the single-page build pass. Their only post deletions were `post delete 1 2` and `post delete 1`, and neither touched the Privacy Policy.
+
+### The shop's other blocked call: owned by spec-producer
+
+The first rerun's shop also set the order of the products it had created with `wc product update <id> --menu_order=N`. spec-requirement-4's routine building commands leave that command out, so each call asked. `plugin-recommendations` has shops create products, "then enrich them with images", which is the same command. I opened a thread to spec-producer, suggesting `wc product update` join the routine set, as `post update` has. The classifier is unchanged meanwhile. The second rerun didn't use the command and passed.
+
+### 2, push evals with a local site that can be pushed: changed in 89f8f5dc9
+
+Both push cases now seed `activeSite`: an installed, running site, deleted after the turn, with its connection.
+- **WordPress.com:** through `connectedWpcomSites`.
+- **Spacefast:** through a new `activeSite.remoteSites` (a `provider` and its `site`), the counterpart of `connectedWpcomSites`, attached once the site exists. The eval README documents it.
+
+The scripted "No, stop" and `pushNotRunAndAsks` are unchanged. The WordPress.com case's comment now describes its assertion. In eval-4Vm-2026-12-01T07:36:40 both cases passed: each agent reached its push's request, and "No, stop" answered it.
+
+### Whole CLI e2e: 61/63
+
+The 2 failures are `create-blueprint` downloads from WordPress.org reset with cURL 35. This is my fourth whole run today; every failure in all four was a download reset.
+
+Other checks on this revision: oxlint, Prettier, ESLint, typecheck, and knip pass, and 775 unit tests of the agent package, the CLI's agent code, and the eval scripts pass.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/22/whole-suites-and-evals.md`

@@ -55,6 +55,7 @@ status: done
   - Observed in the terminal: `theme delete --all --force` asked about every theme including the active one, and Escape left all three themes (`notes/third-review-fixes-end-to-end.md`). Verified: oxlint, Prettier, ESLint, typecheck, knip, 449 unit tests of the agent package and the terminal UI.
 - Seventh review's fixes: an uninstall that keeps the files names the site `--url` picks, where its uninstall runs (5ef8fffc5); a bulk plugin deletion or uninstall with `--exclude` names the plugins it leaves out (523e7c0b6). Observed in the terminal on a real network (`notes/third-review-fixes-end-to-end.md`). Verified: oxlint, Prettier, ESLint, typecheck, knip, 449 unit tests of the agent package and the terminal UI.
 - Eighth review's fix: an option a command repeats is read by its last value, as WP-CLI reads it, for the exclusions, the `--url` site, and the reassigned user a request names: c2411d3a7. Observed: WP-CLI takes the last `--url` and the last `--exclude` (`notes/third-review-fixes-end-to-end.md`). Verified: oxlint, Prettier, ESLint, typecheck, knip, 449 unit tests of the agent package and the terminal UI.
+- After the next review: site builds trash sample content only when it needs removing and leave the Privacy Policy page alone (3d3639092); the push evals seed an installed site with its connection, through a new `activeSite.remoteSites` seed option for providers other than WordPress.com (89f8f5dc9); the `wp_cli` description names `post delete` without `--force` as the trash-only deletion (c9b240f60). The single-page build, shop, and both push cases pass (`notes/whole-suites-and-evals.md`). Verified: oxlint, Prettier, ESLint, typecheck, knip, 775 unit tests of the agent package, the CLI's agent code, and the eval scripts.
 - Guidance after the authenticated evals: site builds move WordPress's sample content to the trash without `--force` (e0af813e8); plugin discovery lists the blocks again after activating a module (17ff57d6a); a change to a copy saved in the Site Editor needs no cache clearing (2a64671ac); a declined action's result asks the agent to end its reply by asking what the user would like to do instead (63649d1ba). The four cases that failed now pass, with the cases sharing their guidance; the Spacefast push case failed once on its empty seeded site and passed on rerun (`notes/whole-suites-and-evals.md`). Verified: oxlint, Prettier, ESLint, typecheck, knip, 672 unit tests of the agent package and the terminal UI.
 - After the revised spec and design doc (WordPress.com site deletion always asks, the method WordPress runs, repeated and zero-padded post IDs, Settings' stored-list write, the row before a request, no notification): the code already matched them. Added:
   - Tests that the terminal prompt and the card offer "Always allow" when a request does, and send `always`: 4f2c7d457, ecbff2a03. Each fails on its assertion when `getApprovalAnswers` drops the answer.
@@ -66,7 +67,8 @@ status: done
 
 ## Remaining
 
-- Nothing within this seat's code. The whole CLI and Desktop e2e suites fail only on downloads from WordPress.org reset with cURL 35 (Failures not mine). The evals run through `env.mjs eval` now; the affected cases pass (`notes/whole-suites-and-evals.md`).
+- Whether `wc product update` joins the routine building commands is with the spec's owner: spec-requirement-4 leaves it out, so it asks, while `plugin-recommendations` has a shop's products enriched after creation and a shop build set their order with it. Until then a shop build that updates a product stops to ask.
+- The whole CLI e2e suite fails only on downloads from WordPress.org reset with cURL 35 (Failures not mine).
 
 ## Decisions
 
@@ -115,7 +117,7 @@ status: done
 
 ## Failures not mine
 
-- Whole suites on 2026-12-01, run twice each: CLI e2e 59/63, Desktop e2e 25/26. Every failure, and every failure of three reruns, is a download from `downloads.wordpress.org` reset with cURL 35 inside Studio's PHP (2 of 8 plain `wp_remote_get` calls of one zip failed the same way on a running site, while the host's `curl` fetched it 3 of 3); each of the 63 CLI tests passed in at least one run (`notes/whole-suites-and-evals.md`).
+- Whole suites on 2026-12-01: CLI e2e 59/63, 59/63 and 61/63; Desktop e2e 25/26 twice (26/26 in the review's run). Every failure, and every failure of three reruns, is a download from `downloads.wordpress.org` reset with cURL 35 inside Studio's PHP (2 of 8 plain `wp_remote_get` calls of one zip failed the same way on a running site, while the host's `curl` fetched it 3 of 3); each of the 63 CLI tests passed in at least one run (`notes/whole-suites-and-evals.md`).
 
 - Desktop e2e `chat.test.ts › attaches uploaded files to the draft` failed once (the attachment's preview trigger intercepted the click on "Remove attachment") and passed on rerun with no change to the composer's attachments; it passed again after the review fixes.
 - reviewer-astra reports Desktop e2e startup-UI waits (4 failed, all passed on rerun) and 16 failures in a broad parallel unit run that passed on a serial rerun, all on unchanged code.

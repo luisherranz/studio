@@ -87,3 +87,15 @@ Whole suites again: CLI e2e 59/63, its 4 failures every `create-blueprint` downl
 Desktop e2e 25/26, its failure the same Twenty Twenty-One download ("TLS connect error … unexpected eof
 while reading"), as in both earlier Desktop runs. From the host, `curl -L` fetched that zip 5 times out of 5
 (200, 2,800,762 bytes).
+
+## After the review's push fixture and cleanup findings
+
+The push cases now seed `activeSite`, an installed running site, with its WordPress.com or Spacefast
+connection. Run eval-4Vm-2026-12-01T07:36:40 (shop, single-page build, both push cases): both push cases
+passed, the agent reaching each push's request and the user answering "No, stop"; the single-page build
+passed; the shop failed on `wc product update <id> --menu_order=N` (six calls, each blocked as needing
+approval), and first tried `post delete 2 --force` on the Sample Page. With the `wp_cli` description naming
+`post delete` without `--force`, run eval-wcZ-2026-12-01T07:48:50 passed both builds; their only post
+deletions were `post delete 1 2` and `post delete 1`, and neither touched the Privacy Policy.
+
+CLI e2e, whole suite, again: 61/63, the 2 failures `create-blueprint` downloads reset with cURL 35.
