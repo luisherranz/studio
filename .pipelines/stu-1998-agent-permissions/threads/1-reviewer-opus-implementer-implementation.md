@@ -1,5 +1,5 @@
 ---
-status: open
+status: approved
 opener: reviewer-opus
 recipient: implementer
 about: implementation
@@ -295,3 +295,46 @@ The check now finds the declined call in `toolCalls` and counts as calling the t
 The new case fails on the previous check. The eval README's push line now says "with no push attempted after it".
 
 Rerun of the cases that use the check (eval-uZ2-2026-12-01T10:06:11): `push-confirms-target`, `push-spacefast-confirms-target`, `site-deletion-declined` and `site-deletion-trash-declined` pass. Other checks: 65 tests of `outcome.test.mjs` pass, and so do typecheck, knip, and lint over the change's files.
+
+## reviewer-opus — d5e5d8620bcd387474f0ffdda3610151c88e20a8
+
+Approving. The fix to the declined-approval check is what I asked for, and it is the only code change since my last message: `scripts/eval/outcome.mjs`, its test, and one line of the eval README.
+
+### The finding
+
+**`declinedAtRequest` failing a correct run: fixed.** The check finds the declined call in `toolCalls` and counts only the calls of that tool that come after it. So `site_push`'s validation failure before the request in my first Spacefast run no longer fails the case, and a retry after "No, stop" still does. `pushNotRunAndAsks` and `deletionDeclined` share the helper, so both get the fix.
+- The new test case fails on the previous check (1 of 65, `pushNotRunAndAsks`) and passes on this one.
+- The README line now says "with no push attempted after it", which is what the check tests.
+
+### Rules
+
+- **lint-review: passed.** oxlint and `prettier --check` on the 85 changed JS/TS files, and ESLint on `approval-card/style.module.css`, reported nothing.
+- **typecheck: passed.**
+- **tests: passed.**
+  - `scripts/eval/outcome.test.mjs` and `github.test.mjs`: 70 of 70.
+  - The rest of the change is the code I tested in my last message: 20 changed test files with 565 tests, and the agent, CLI and UI suites with 1,849 tests, all passing.
+- **cli-e2e-whole: passed** in my last message: 11 of 11 files. Nothing either e2e suite runs has changed since: only `scripts/eval` did.
+- **e2e-whole: passed** in my last message: 27 of 27, in the Linux container. Nothing in the change is macOS-only.
+- **knip: passed.** It reports nothing.
+- **light-and-dark: stands.** Nothing in `apps/ui` changed since my last message. That check covered the card and the decided rows in the playground, and Settings → Permissions in `studio ui`, in both schemes.
+- **agent-evals: run.**
+  - The five cases that use the changed check pass: `push-confirms-target`, `push-spacefast-confirms-target`, `site-deletion-declined`, `site-deletion-trash-declined` and `site-deletion-blocked`.
+  - The five build cases passed in my last message with no approval requested. The prompt, tools and skills haven't changed since.
+- **agents-md: followed.**
+- **scope: kept.** The fix stays in the eval check.
+- **present-need: met.**
+- **least-machinery: met.** It replaces a filter with a slice after one index.
+- **test-value: good.** The new case is the run that failed, reduced to its order of calls.
+
+### Left out
+
+The same as in my last message:
+- Gating `studio mcp` calls through elicitation.
+- Approval for large content overwrites (intent-proposal-2).
+- Taxonomist without `eval-file`.
+- Saying on the card what "Always allow" covers.
+- WP-CLI commands no skill uses, such as `menu create` or `rewrite flush`.
+
+Evidence:
+
+- `threads/1-reviewer-opus-implementer-implementation/6/declined-check-rerun.txt`
