@@ -75,7 +75,7 @@ it( 'asks with a card in place of each call, one at a time, while the composer s
 	renderApp( { connector, path: '/sessions/deleting' } );
 	const composer = await openChat();
 	emit( connector, 'deleting', { type: 'run.started', timestamp: timestamp() } );
-	await screen.findByText( 'Delete site Site A' );
+	await screen.findByRole( 'button', { name: 'Stop response' } );
 
 	emit( connector, 'deleting', {
 		type: 'approval.requested',
@@ -95,16 +95,20 @@ it( 'asks with a card in place of each call, one at a time, while the composer s
 	expect(
 		screen.queryByRole( 'group', { name: 'Delete site “Site B”?' } )
 	).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Delete site Site A' ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Delete site Site B' ) ).not.toBeInTheDocument();
 	expect(
 		within( card )
 			.getAllByRole( 'button' )
 			.map( ( button ) => button.textContent )
 	).toEqual( [ 'Yes, go ahead', 'No, stop' ] );
 	await waitFor( () => expect( card ).toHaveFocus() );
-	expect( composer ).toHaveAttribute( 'readonly' );
+	expect( composer ).toHaveAttribute( 'aria-readonly', 'true' );
 	expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeVisible();
+	// The cards are all the turn's activity holds: no row of either call, folded or not.
+	expect(
+		screen.queryByRole( 'button', { name: /^Waiting/, expanded: false } )
+	).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Delete site Site A' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Delete site Site B' ) ).not.toBeInTheDocument();
 
 	fireEvent.keyDown( card, { key: 'Enter' } );
 	expect( connector.decideAgentRunApproval ).not.toHaveBeenCalled();
@@ -137,9 +141,10 @@ it( 'asks with a card in place of each call, one at a time, while the composer s
 		decision: 'approve',
 	} );
 	expect( await screen.findByText( 'Site deletion approved' ) ).toBeVisible();
-	expect( screen.getByText( 'Delete site Site B' ) ).toBeVisible();
-	expect( composer ).not.toHaveAttribute( 'readonly' );
+	expect( composer ).not.toHaveAttribute( 'aria-readonly' );
 	expect( composer ).toHaveFocus();
+	fireEvent.click( screen.getByRole( 'button', { name: /^Working/, expanded: false } ) );
+	expect( screen.getByText( 'Delete site Site B' ) ).toBeVisible();
 } );
 
 it( 'shows the card again for a request the run still waits on after a reload', async () => {

@@ -67,7 +67,6 @@ export const ApprovalCard = memo( function ApprovalCard( {
 				{ getApprovalAnswers( request ).map( ( { decision, label } ) => (
 					<Button
 						key={ decision }
-						size="sm"
 						variant={
 							decision === 'approve' ? 'destructive' : decision === 'always' ? 'outline' : 'ghost'
 						}

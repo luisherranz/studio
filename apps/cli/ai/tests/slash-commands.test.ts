@@ -53,7 +53,9 @@ function buildModelCtx(
 		persistSessionContext: persistMock,
 		readThinking: vi.fn().mockResolvedValue( undefined ),
 		persistThinking: vi.fn(),
+		replyToMessage: vi.fn(),
 		clearSession: vi.fn().mockResolvedValue( undefined ),
+		branchChat: vi.fn(),
 	};
 	return { ctx, persistMock };
 }
@@ -211,7 +213,9 @@ describe( '/credits slash command', () => {
 			persistSessionContext: vi.fn().mockResolvedValue( undefined ),
 			readThinking: vi.fn().mockResolvedValue( undefined ),
 			persistThinking: vi.fn(),
+			replyToMessage: vi.fn(),
 			clearSession: vi.fn().mockResolvedValue( undefined ),
+			branchChat: vi.fn(),
 		};
 	}
 
@@ -377,7 +381,9 @@ describe( '/connect and /disconnect', () => {
 			persistSessionContext: vi.fn(),
 			readThinking: vi.fn().mockResolvedValue( undefined ),
 			persistThinking: vi.fn(),
+			replyToMessage: vi.fn(),
 			clearSession: vi.fn(),
+			branchChat: vi.fn(),
 		} satisfies SlashCommandContext;
 	}
 
@@ -426,6 +432,21 @@ describe( '/connect and /disconnect', () => {
 		expect( ctx.maybeAutoSwitchProvider ).toHaveBeenCalledTimes( 2 );
 	} );
 } );
+
+it.each( [ false, true ] )(
+	'keeps the terminal chat open after /branch (failure: %s)',
+	async ( fails ) => {
+		const { ctx } = buildModelCtx( { askUserResponse: '' } );
+		if ( fails )
+			vi.mocked( ctx.branchChat ).mockRejectedValueOnce( new Error( 'Could not copy the branch' ) );
+		const handler = AI_CHAT_SLASH_COMMANDS.find( ( command ) => command.name === 'branch' )!
+			.handler!;
+		await expect( handler( '/branch', ctx ) ).resolves.toBe( 'continue' );
+		expect( ctx.branchChat ).toHaveBeenCalledTimes( 1 );
+		if ( fails ) expect( ctx.ui.showError ).toHaveBeenCalledWith( 'Could not copy the branch' );
+		else expect( ctx.ui.showError ).not.toHaveBeenCalled();
+	}
+);
 
 describe( '/permissions', () => {
 	const permissions = AI_CHAT_SLASH_COMMANDS.find( ( c ) => c.name === 'permissions' )!;
