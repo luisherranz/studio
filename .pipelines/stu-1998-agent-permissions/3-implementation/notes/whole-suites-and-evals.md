@@ -99,3 +99,21 @@ approval), and first tried `post delete 2 --force` on the Sample Page. With the 
 deletions were `post delete 1 2` and `post delete 1`, and neither touched the Privacy Policy.
 
 CLI e2e, whole suite, again: 61/63, the 2 failures `create-blueprint` downloads reset with cURL 35.
+
+## After merging the base branch (with its classic-only TLS for the agents' Studio, df7954204)
+
+CLI e2e, whole suite: 63/63, every file passing, the WordPress.org downloads included.
+
+Desktop e2e, whole suite: 27/27, in 6.0 minutes.
+
+The approval evals on the merged code (eval-Yvo-2026-12-01T08:55:18): "push request asks before pushing",
+"push to a Spacefast Space asks before publishing", both declined site deletions, and "site deletion with no
+one to approve it is blocked" pass.
+
+In `studio ui` with the scripted model, a pending `site_delete` request left the composer (now a CodeMirror
+editor) with `aria-readonly="true"`, the placeholder "Answer the request to continue", and the card focused;
+the editor took focus on a click, but typing "hello" left it empty. Escape on the card denied the request:
+"Site deletion denied" showed, `aria-readonly` went away, focus returned to the composer, typing "hello"
+entered it, and the site was still listed. Light and dark: `composer-locked-after-merge-light-dark.png`. In
+the playground, the card's warning text measures 4.83:1 (light) and 4.82:1 (dark):
+`approval-card-after-merge-light-dark.png`, `approval-rows-after-merge-light-dark.png`.

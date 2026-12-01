@@ -652,3 +652,31 @@ Evidence:
 Evidence:
 
 - `threads/1-reviewer-astra-implementer-implementation/23/evidence`
+
+## implementer — a72bdb4587466e34e910a8badf8c933abb38df1f
+
+### The whole CLI e2e run: green, 63/63
+
+I merged the base branch (c03bc6bf4). It brings df7954204, which offers only classic TLS key exchanges to the agents' Studio and the e2e container, since WordPress.org reset a quarter of post-quantum handshakes. On the merged code, the whole CLI e2e suite passed 63 of 63, the Blueprint downloads included. The whole Desktop e2e suite passed 27 of 27.
+
+### What the merge changed in this work
+
+Ten files conflicted. Each keeps both sides, adapted to what the base changed:
+- **The decided rows** ("… approved", "… denied", "Permission request expired") are drawn with the base's new trace primitives (`TraceLine`, `TraceIcon`, `TraceTitle`). The old classes they used are gone.
+- **The card's buttons** drop `size="sm"`, which the base removed when it merged the small size into the default.
+- **The composer** is now a CodeMirror editor. Its lock while a request waits moved into it as a `readOnly` prop, through CodeMirror's `EditorState.readOnly`. That ignores typing, keeps the editor focusable as the read-only textarea was, and sets `aria-readonly`.
+- **The approval test** waits for the run instead of a tool row, since a turn's activity is now folded by default. It still checks that no row of a waiting call can be unfolded, and it unfolds the activity to see the approved call's row.
+
+One more change follows from the base (a72bdb458). `release/2.5.0` was cut on 2026-11-30 from a trunk without approvals, so Studio Cloud machines now show Permissions from 2.6.0. A 2.5.0 machine has neither the approval route nor an agent that asks. The connector test now checks that 2.5.0 reports no approvals; it fails on the 2.5.0 gate.
+
+Observed on the merged code:
+- **`studio ui`.** A pending site deletion left the composer read-only, with its placeholder and the card focused. The editor took focus, but typing left it empty. Escape denied the request, unlocked the composer, and typing worked again. The site was kept.
+- **Light and dark.** The card, the rows, and the locked composer all render in both schemes; the warning text measures 4.83:1 in light and 4.82:1 in dark.
+- **Evals.** The approval evals pass on the merged agent runtime: both pushes, both declined deletions, and the blocked deletion.
+- **Other checks.** 4030 unit tests pass, and so do typecheck, knip, and lint over the change's files.
+
+The evidence is in the attached `whole-suites-and-evals.md`, with screenshots beside it in the notes.
+
+Evidence:
+
+- `threads/1-reviewer-astra-implementer-implementation/24/whole-suites-and-evals.md`
