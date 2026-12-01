@@ -87,6 +87,15 @@ const evalSeedSchema = z.object( {
 			// WordPress.com sites connected to this site, whose id is only known
 			// once it exists.
 			connectedWpcomSites: z.array( syncSiteSchema.omit( { localSiteId: true } ) ).optional(),
+			// Its sites on the other providers, such as Spacefast Spaces.
+			remoteSites: z
+				.array(
+					z.object( {
+						provider: z.enum( SITES_PROVIDER_IDS ),
+						site: z.record( z.string(), z.unknown() ),
+					} )
+				)
+				.optional(),
 		} )
 		.optional(),
 	// One of the user's WordPress.com sites, active for the turn as when it is
@@ -335,6 +344,9 @@ async function seedFixtures( seed: EvalSeed ): Promise< SeededFixtures > {
 		for ( const connection of activeSite.connectedWpcomSites ?? [] ) {
 			await rememberRemoteSite( 'wpcom', localSiteId, { ...connection, localSiteId } );
 		}
+		for ( const { provider, site } of activeSite.remoteSites ?? [] ) {
+			await rememberRemoteSite( provider, localSiteId, site as never );
+		}
 	}
 
 	const inspect = async (): Promise< Inspection[] > => {
@@ -447,7 +459,8 @@ async function runEval( input: EvalRunnerInput ) {
 					seededRemoteSites: Boolean(
 						input.seed?.connectedWpcomSites?.length ||
 							input.seed?.remoteSites?.length ||
-							input.seed?.activeSite?.connectedWpcomSites?.length
+							input.seed?.activeSite?.connectedWpcomSites?.length ||
+							input.seed?.activeSite?.remoteSites?.length
 					),
 				}
 			);
