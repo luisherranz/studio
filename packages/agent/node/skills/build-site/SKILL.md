@@ -67,6 +67,8 @@ Use wp_cli to activate the theme, install and activate the plugins the Site Spec
 
 Validate each template and part with validate_blocks right after writing it, and validate page and post content before it reaches the site. Then create or update the pages and posts with the validated content. A build that skips validate_blocks is incomplete.
 
+To clear WordPress's sample content ("Hello world!", "Sample Page", the Privacy Policy draft), move it to the trash with `post delete <ids>`, without `--force`: deleting for good stops to ask the user.
+
 ## 6. Check and polish the result
 
 You MUST load the `visual-polish` skill and follow its instructions. The design must match your original expectations. Do not inspect the design or take a screenshot before loading the skill.
