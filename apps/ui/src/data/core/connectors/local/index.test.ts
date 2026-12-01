@@ -538,7 +538,7 @@ describe( 'createLocalConnector for a remote server', () => {
 		expect( ( await start( 'https://approvals.cloud.test' ) ).capabilities.agentApprovals ).toBe(
 			true
 		);
-		fetchMock.mockImplementation( async () => Response.json( { version: '2.4.0' } ) );
+		fetchMock.mockImplementation( async () => Response.json( { version: '2.5.0' } ) );
 		expect( ( await start( 'https://no-approvals.cloud.test' ) ).capabilities.agentApprovals ).toBe(
 			false
 		);

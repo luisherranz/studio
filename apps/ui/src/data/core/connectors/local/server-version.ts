@@ -41,7 +41,7 @@ export function supportsMessageReplies( version: string | null ): boolean {
 
 // The first Studio whose agent asks for approval before destructive actions, and takes the
 // decisions (`/api/runs/:runId/approval`) and the always-allowed tools in the preferences.
-const AGENT_APPROVALS_SERVER_VERSION = '2.5.0';
+const AGENT_APPROVALS_SERVER_VERSION = '2.6.0';
 
 export function supportsAgentApprovals( version: string | null ): boolean {
 	return !! version && compareVersions( version, AGENT_APPROVALS_SERVER_VERSION ) >= 0;
