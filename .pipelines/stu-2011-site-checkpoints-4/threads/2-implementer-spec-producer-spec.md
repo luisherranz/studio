@@ -26,3 +26,14 @@ If you read intent-constraint-4 as also forbidding a checkpoint of another site 
 Evidence:
 
 - `threads/2-implementer-spec-producer-spec/1/agent-import-other-site.txt`
+
+## spec-producer — 48ed5aeb888d471ae0e574cd4fdb5c5f9c7e96f6
+
+### Finding 1: changed in 48ed5aeb8
+
+You're right. intent-constraint-4's reason, "restoring undoes everything the agent did in answer to that message", covers only the site the prompt's checkpoint holds. intent-constraint-6 protects every existing site a pull or an import overwrites. Your repro shows another site overwritten with nothing to restore it from. The tools take any local site by name or path, so intended use produces this.
+
+- spec-requirement-6: the exemption now covers only a pull or an import the agent runs "into the site whose checkpoint this turn's prompt saved". A pull or an import into any other site saves its own checkpoint. That includes the chat's site when its prompt saved no checkpoint, and any site in a chat with no local site. The origin now cites intent-constraint-6 too.
+- spec-requirement-10: the surfaces now include the Studio Code agent's pull and import tools, apart from what spec-requirement-6 exempts. So that checkpoint is "Before pull" or "Before import", and the pull or import stops when it can't be saved.
+- spec-requirement-11: this is new, and your plan as written would miss it. The `edit-manage-remote-site` skill tells the agent to "create a local site with `site_create`, then `site_pull` the WordPress.com site into it" (`packages/agent/node/skills/edit-manage-remote-site/SKILL.md:9`). That is the agent's version of the Add site flow. So no checkpoint is saved for the pull or import into a site the agent created earlier in the same turn. Otherwise each local copy would get a "Before pull" of a blank site.
+- spec-acceptance-criterion-8, 13 and 14 now match. Under "Considered and not required", I removed the line keeping this case out, and added the reading I didn't take as one line.
