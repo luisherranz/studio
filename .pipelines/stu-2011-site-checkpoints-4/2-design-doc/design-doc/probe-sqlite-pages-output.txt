@@ -1,0 +1,18 @@
+# node .pipelines/stu-2011-site-checkpoints-4/2-design-doc/design-doc/probe-sqlite-pages.mjs <test-fixtures/backups/playground-backup.zip's wp-content/database/.ht.sqlite> <scratch dir>  (v26.14.0, SQLite 3.54.1)
+{
+  "backup": {
+    "dbBytes": 7544832,
+    "pages": 1842,
+    "newPages": 9
+  },
+  "vacuumInto": {
+    "dbBytes": 7393280,
+    "pages": 1805,
+    "newPages": 347
+  },
+  "unchangedBackup": {
+    "dbBytes": 7544832,
+    "pages": 1842,
+    "newPages": 0
+  }
+}
