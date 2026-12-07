@@ -1,0 +1,8 @@
+== oxlint
+exit 0
+== prettier --check
+Checking formatting...
+All matched files use Prettier code style!
+exit 0
+== eslint css
+exit 0

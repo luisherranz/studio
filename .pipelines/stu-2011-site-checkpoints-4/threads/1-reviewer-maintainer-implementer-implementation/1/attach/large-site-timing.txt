@@ -1,0 +1,9 @@
+== first save, 1 GB uploads
+Checkpoint d857dd3f saved
+( eval "$A site checkpoint create --path cp2" 2>&1 | tail -1; )  2.63s user 1.69s system 97% cpu 4.419 total
+== unchanged save
+Checkpoint 2ded20cd saved
+( eval "$A site checkpoint create --path cp2" 2>&1 | tail -1; )  0.64s user 0.26s system 107% cpu 0.834 total
+== save after one blogname change
+Checkpoint 879a328c saved
+( eval "$A site checkpoint create --path cp2" 2>&1 | tail -1; )  0.61s user 0.25s system 108% cpu 0.790 total

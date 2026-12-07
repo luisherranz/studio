@@ -1,0 +1,53 @@
+
+> typecheck
+> npm run typecheck --workspaces --if-present && tsc -p scripts/tsconfig.json --noEmit
+
+
+> wp-studio@2.5.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @studio/local@0.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @studio/mcp-ui@0.1.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> studio-app@2.5.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @studio/ui@0.1.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @studio/capture-harness@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @studio/agent@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @studio/blueprints@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @studio/common@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @studio/design-md@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @studio/ds@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @studio/providers@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+exit 0

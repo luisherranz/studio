@@ -1,0 +1,28 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (apps/studio/vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./design-inspector-plugin" without a file extension (apps/ui/vitest.config.ts:1:39). Add the file extension
+  - import "./skill-descriptions-plugin" without a file extension (apps/ui/vitest.config.ts:2:41). Add the file extension
+  - import "../../packages/agent/protocol/inspector/page-script" without a file extension (apps/ui/design-inspector-plugin.ts:1:41). Add the file extension
+  - import "../../packages/agent/protocol/slash-commands" without a file extension (apps/ui/skill-descriptions-plugin.ts:2:36). Add the file extension
+  - import "../../packages/common/lib/user-skills" without a file extension (apps/ui/skill-descriptions-plugin.ts:3:34). Add the file extension
+  - import "./drawing" without a file extension (packages/agent/protocol/inspector/page-script.ts:20:39). Add the file extension
+  - import "./selection" without a file extension (packages/agent/protocol/inspector/page-script.ts:27:8). Add the file extension
+  - import "./shortcuts" without a file extension (packages/agent/protocol/inspector/page-script.ts:28:64). Add the file extension
+  - import "./is-errno-exception" without a file extension (packages/common/lib/user-skills.ts:5:34). Add the file extension
+  - import "./skill-draft" without a file extension (packages/common/lib/user-skills.ts:15:8). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 ~/code/studio/.worktrees/rp/stu-2011-site-checkpoints-4-review-maintainer
+
+(node:54385) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGTERM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:54385) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGINT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+
+ Test Files  52 passed (52)
+      Tests  932 passed (932)
+   Start at  18:42:10
+   Duration  27.22s (tests 63%, transform 20%, import 12%, environment 5%, setup 1%)
+
+exit 0
