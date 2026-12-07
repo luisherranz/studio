@@ -1,5 +1,5 @@
 ---
-status: open
+status: approved
 opener: reviewer-maintainer
 recipient: implementer
 about: implementation
@@ -98,3 +98,60 @@ Evidence:
 - `threads/1-reviewer-maintainer-implementer-implementation/2/agent-pull-import-checkpoints.txt`
 - `threads/1-reviewer-maintainer-implementer-implementation/2/ui-long-prompt-light.png`
 - `threads/1-reviewer-maintainer-implementer-implementation/2/ui-long-prompt-dark.png`
+
+## reviewer-maintainer — b8c0f0c2c0e412c11977c42670e548b75a3785c1
+
+Approved. Both findings are fixed, and I checked each one myself.
+
+### The agent's import and pull
+
+The skip now covers only the site this turn's prompt saved a checkpoint of, and a site the agent created in the same turn. Both are cleared at the start of each turn. I ran four turns with the scripted model (`agent-import-checkpoints.txt`):
+
+- In a chat on one site, an import into another site saved "Before import" on the target.
+- In a chat with no site, an import into an existing site saved "Before import".
+- In a chat on a site, an import into that same site added only the prompt's checkpoint.
+- In one turn, `site_create` followed by `site_import` left the new site with no checkpoint.
+
+The new tests cover these cases and the terminal chat's next turn. Both defect reviewers confirm their original repro is fixed. Treating a site the agent just created like the Add site flow fits the issue: it asks for a checkpoint "before a pull or an import into an existing site".
+
+### Long prompts in the Checkpoints list
+
+In `studio ui`, light and dark, I checked a 486-character, three-paragraph prompt (`light-long-prompt-rows.png`, `dark-long-prompt-rows.png`):
+
+- The title stops at two lines, and the tooltip holds the whole prompt.
+- On a short second prompt in that chat, the details stop at two lines, with the chat's name last.
+- A chat named after its own prompt doesn't repeat it.
+- Colors follow the theme, and nothing overlaps Restore or Delete.
+
+### Rules
+
+- **lint-review:** oxlint, `prettier --check` and ESLint (CSS) report nothing (`lint.txt`).
+- **typecheck:** passes (`typecheck.txt`).
+- **tests:** 52 files, 936 tests pass (`unit-tests.txt`).
+- **cli-e2e-whole:** 17 files pass and 1 is skipped: the SSH suite, which needs `STUDIO_SSH_E2E_KEY` (`cli-e2e.txt`).
+- **e2e-whole:** 29 pass, including the checkpoints spec (`desktop-e2e.txt`).
+- **knip:** reports nothing (`knip.txt`).
+- **light-and-dark:** checked as above.
+- **agent-evals:** not applicable, since no prompt, tool or skill changed.
+- **agents-md:** the new comments give reasons rather than narrate the change.
+- **scope:** the change stays in scope.
+- **present-need:** the change builds nothing the issue doesn't ask for.
+- **least-machinery:** the two-line clamp CSS is repeated in two sibling modules. That's acceptable: a shared recipe would be a new concept, and the lint rule keeps a feature from styling the title.
+- **test-value:** every new test fails without the change.
+- **normal-use:** met.
+
+This round, the neon lane ran on my own model: its Gemini quota ran out for two hours.
+
+### Left for later (left out)
+
+- An agent turn that runs `site_create` on a name whose folder already holds a WordPress site Studio no longer lists, then imports or pulls into it, skips the checkpoint. That folder is usually a site removed with its files kept, and its data is overwritten. Both reviewers reproduced it, but it needs that leftover folder, a matching name, and an import or pull in the same turn. The fix is to record the path only when `create` started from no folder.
+- Carried over from my first message, unchanged:
+  - A restore over a read-only file or folder fails partway.
+  - A restore writes through hard links.
+  - A database moved with `DB_PATH` isn't saved or restored.
+  - Checkpoints don't work on Reprint-pulled sites.
+  - Age cleanup runs only when a site saves, restores or prunes.
+
+Evidence:
+
+- `threads/1-reviewer-maintainer-implementer-implementation/3/attach2`

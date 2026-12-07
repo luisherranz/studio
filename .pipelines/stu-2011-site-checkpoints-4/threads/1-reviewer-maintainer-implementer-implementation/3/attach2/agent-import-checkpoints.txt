@@ -1,0 +1,10 @@
+# The agent's import after the fix: my own WordPress Studio, model local-llm/scripted, backup <scratchpad>/cp1-backup.zip.
+# Counts are `studio checkpoint list --format json` lengths, newest kinds first.
+
+before:                                      cp1 10 [prompt, import, prompt, restore] | Target Site 0 []
+A  chat on cp1, agent imports into Target:   cp1 11 [prompt, ...]                     | Target Site 1 [import]
+B  chat with no site, agent imports Target:  cp1 11                                    | Target Site 2 [import, import]
+C  chat on cp1, agent imports into cp1:      cp1 12 [prompt, ...] (no extra "Before import")
+D  chat with no site, one turn: site_create "Fresh Site", then site_import into it:
+   $ studio checkpoint list --path fresh-site --format json
+   []

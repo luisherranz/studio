@@ -1,0 +1,95 @@
+[e2e] sync: 7 files changed
+[e2e] package: done in 33 s
+[e2e] browsers: done in 1 s
+pipeline-test.sql: already downloaded and verified — skipping.
+coolbeans-jetpack-backup-2026-07.tar.gz: already downloaded and verified — skipping.
+
+Running 29 tests using 2 workers
+
+Closing app...
+  ✓   1 apps/studio/e2e/app-settings.test.ts:32:6 › Studio settings › sizes the settings search field and its inset clear button (1.1s)
+Closing app...
+App closed successfully
+Closing app...
+App closed successfully
+App closed successfully
+  ✓   2 apps/studio/e2e/app.test.ts:19:6 › Electron app › first launch welcomes, then opens Add site (5.2s)
+Closing app...
+App closed successfully
+  ✓   3 apps/studio/e2e/app-settings.test.ts:51:6 › Studio settings › applies the color scheme and instructions, and keeps them across a restart (5.4s)
+Closing app...
+App closed successfully
+  ✓   4 apps/studio/e2e/blueprints.test.ts:29:6 › Blueprints › create site with a Blueprint that installs and activates a theme (9.1s)
+  ✓   5 apps/studio/e2e/chat.test.ts:65:6 › Chat › attaches uploaded files to the draft (1.4s)
+Closing app...
+App closed successfully
+  ✓   7 apps/studio/e2e/chat.test.ts:93:6 › Chat › starts a stopped site on send when auto-start is on, and keeps the preference (7.5s)
+Closing app...
+App closed successfully
+  ✓   8 apps/studio/e2e/chat.test.ts:128:6 › Chat › sends an annotation picked on the preview with its image (1.3s)
+Closing app...
+App closed successfully
+  ✓   6 apps/studio/e2e/checkpoints.test.ts:26:6 › Checkpoints › restores the site’s files and content to a checkpoint saved from the site menu (8.3s)
+Closing app...
+App closed successfully
+  ✓   9 apps/studio/e2e/import-export.test.ts:25:6 › Import / Export › reports a failed import of an invalid SQL file (3.4s)
+  ✓  10 apps/studio/e2e/import-formats.test.ts:93:6 › Import backup formats › imports a new site from a backup file (11.5s)
+Closing app...
+Closing app...
+App closed successfully
+  ✓  12 apps/studio/e2e/import-formats.test.ts:101:6 › Import backup formats › imports a backup file into an existing site (8.6s)
+App closed successfully
+  ✓  11 apps/studio/e2e/import-export.test.ts:62:6 › Export / Import round trip › exports a site and imports the export as a new site (13.1s)
+  ✓  14 apps/studio/e2e/ipc-bridge.test.ts:27:6 › IPC bridge › exposes ipcApi and ipcListener on the renderer via contextBridge (447ms)
+  ✓  15 apps/studio/e2e/ipc-bridge.test.ts:49:6 › IPC bridge › invoke handler round-trips a primitive (isFullscreen) (20ms)
+Closing app...
+App closed successfully
+  ✓  16 apps/studio/e2e/ipc-bridge.test.ts:57:6 › IPC bridge › invoke handler round-trips a structured object with real main data (getAppGlobals) (18ms)
+Closing app...
+App closed successfully
+  ✓  17 apps/studio/e2e/localization.test.ts:40:6 › Localization › applies a language, right-to-left included, and keeps it across a restart (6.3s)
+Closing app...
+App closed successfully
+  ✓  18 apps/studio/e2e/localization.test.ts:54:6 › Localization › created site language matches Studio language (8.6s)
+Closing app...
+  ✓  19 apps/studio/e2e/publish.test.ts:43:6 › Publish › aligns the site icon and label in the header and sidebar (1.8s)
+App closed successfully
+  ✓  13 apps/studio/e2e/import.test.ts:48:6 › Import › import site from Jetpack backup (30.3s)
+  ✓  20 apps/studio/e2e/publish.test.ts:64:6 › Publish › copies a preview link and opens its checkout (1.3s)
+Closing app...
+App closed successfully
+  ✓  22 apps/studio/e2e/publish.test.ts:157:6 › Publish › connects a WordPress.com site, then publishes and pulls through the main process (5.8s)
+Closing app...
+App closed successfully
+Closing app...
+Closing app...
+App closed successfully
+App closed successfully
+Closing app...
+Closing app...
+App closed successfully
+  ✓  21 apps/studio/e2e/sites.test.ts:82:6 › Sites › creates a site, previews it, and keeps it across relaunches (22.8s)
+App closed successfully
+  ✓  23 apps/studio/e2e/upgrade.test.ts:27:5 › starts the sites the previous version left running again after an update (12.8s)
+Closing app...
+App closed successfully
+  ✓  24 apps/studio/e2e/sites.test.ts:163:2 › Sites › delete site but keep directory on disk (10.1s)
+Closing app...
+App closed successfully
+  ✓  25 apps/studio/e2e/sites.test.ts:171:2 › Sites › delete site and remove directory from disk (10.1s)
+Closing app...
+App closed successfully
+Closing app...
+App closed successfully
+  ✓  26 apps/studio/e2e/sites.test.ts:181:6 › Sites › adds a site from an existing WordPress directory and keeps its MySQL wp-config.php (15.1s)
+Closing app...
+App closed successfully
+  ✓  27 apps/studio/e2e/sites.test.ts:214:6 › Sites › duplicating from the sidebar copies all files and the thumbnail (10.3s)
+  ✓  28 apps/studio/e2e/sites.test.ts:254:6 › Site settings › saves a rename and the debug log back to back, and manages the agent instructions file (4.1s)
+Closing app...
+App closed successfully
+  ✓  29 apps/studio/e2e/sites.test.ts:294:6 › Site settings › change PHP version (4.8s)
+
+  29 passed (3.1m)
+[env] The e2e run passed. Its results, traces, daemon logs, and setup logs: ~/code/studio/.worktrees/rp/stu-2011-site-checkpoints-4-review-maintainer/test-results
+exit 0
