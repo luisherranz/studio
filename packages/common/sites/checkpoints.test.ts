@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { getConfigPath } from '@studio/common/lib/config/store';
 import { getCheckpointsDirectory } from '@studio/common/lib/well-known-paths';
 import { clearAllCheckpoints, deleteAllCheckpoints, getCheckpointStorage } from './checkpoints';
 
@@ -19,19 +18,6 @@ const writeStore = ( siteId: string, bytes: number ) => {
 beforeEach( () => {
 	configDir = mkdtempSync( path.join( os.tmpdir(), 'studio-checkpoints-' ) );
 	process.env.DEV_CONFIG_DIR = configDir;
-	writeFileSync(
-		getConfigPath(),
-		JSON.stringify( {
-			version: 1,
-			sites: [ 'a', 'b' ].map( ( id ) => ( {
-				id,
-				name: id,
-				path: `/sites/${ id }`,
-				port: 8881,
-				phpVersion: '8.3',
-			} ) ),
-		} )
-	);
 } );
 
 afterEach( () => {
@@ -50,9 +36,10 @@ it( 'counts every site’s checkpoints, and deletes one site’s or all of them'
 	await deleteAllCheckpoints( 'a' );
 	expect( await getCheckpointStorage() ).toBe( 2500 );
 
-	// Only a site in Studio has checkpoints of its own to delete.
-	await expect( deleteAllCheckpoints( 'gone' ) ).rejects.toThrow( 'Site not found.' );
-	await expect( deleteAllCheckpoints( '..' ) ).rejects.toThrow( 'Site not found.' );
+	// An id that names no single site folder deletes nothing.
+	for ( const siteId of [ '..', '.', 'b/..' ] ) {
+		await expect( deleteAllCheckpoints( siteId ) ).rejects.toThrow( 'Invalid site id.' );
+	}
 	expect( await getCheckpointStorage() ).toBe( 2500 );
 
 	await clearAllCheckpoints();

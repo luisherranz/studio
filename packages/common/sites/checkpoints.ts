@@ -106,9 +106,12 @@ export async function deleteCheckpoint(
 
 /** Deletes every checkpoint of the site, manual ones included. */
 export async function deleteAllCheckpoints( siteId: string ): Promise< void > {
-	// The id becomes a path: only a site in Studio's config names a folder of its own.
-	await getSiteFolder( siteId );
-	await fs.rm( path.join( getCheckpointsDirectory(), siteId ), { recursive: true, force: true } );
+	const folder = path.join( getCheckpointsDirectory(), siteId );
+	// The id can come from a request, and must name one folder in the checkpoints folder.
+	if ( path.dirname( folder ) !== getCheckpointsDirectory() ) {
+		throw new Error( 'Invalid site id.' );
+	}
+	await fs.rm( folder, { recursive: true, force: true } );
 }
 
 /** Deletes every checkpoint of every site, also of sites no longer in Studio. */
