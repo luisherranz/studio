@@ -38,11 +38,11 @@ spec-requirement-6: No checkpoint is saved partway through a turn, other than on
 
 - answering a question the agent asked;
 - a message steered into the running turn;
-- a pull or an import the agent runs during the turn with its pull and import tools.
+- a pull or an import the agent runs during the turn with its pull and import tools into the site whose checkpoint this turn's prompt saved.
 
-The prompt's checkpoint already holds the state before them.
+The prompt's checkpoint already holds the state before them. A pull or an import the agent runs into any other site saves its own checkpoint (spec-requirement-10), since no checkpoint of this turn holds that site.
 
-origin: derived intent-constraint-4 ("No checkpoint is taken partway through a run"), intent-constraint-11 ("so the agent and scripts can use checkpoints too"): a message steered into a running turn, the agent's question, and the agent's `site_pull` and `site_import` tools.
+origin: derived intent-constraint-4 ("No checkpoint is taken partway through a run: restoring undoes everything the agent did in answer to that message"), intent-constraint-6, intent-constraint-11 ("so the agent and scripts can use checkpoints too"): a message steered into a running turn, the agent's question, and the agent's `site_pull` and `site_import` tools, which take any local site by name or path.
 
 observed: Steer is offered in the composer while the agent works (read `apps/ui/src/features/composer/submit-button/index.tsx:43`) and delivers the message into the same turn (read `apps/cli/commands/ai/index.ts:722-733`). The agent's question waits inside the same run (read `apps/cli/ai/output-adapter.ts:203-232`). The agent pulls and imports with its `site_pull` and `site_import` tools, which run the CLI's pull and import in the turn's own process (read `packages/agent/node/tools/pull-site.ts`, `import-site.ts`, `apps/cli/ai/host.ts:159-160`, `apps/cli/ai/host.ts:220-235`).
 
@@ -64,17 +64,17 @@ origin: derived intent-constraint-4: a checkpoint that can't be saved, a case th
 
 observed: a prompt runs today with no checkpoint step (read `apps/cli/commands/ai/index.ts:614-713`).
 
-spec-requirement-10: Before a pull or an import into an existing local site, WordPress Studio saves a checkpoint listed as "Before pull" or "Before import". This applies from any surface: the app, `studio pull`, `studio import`, and an agent through `studio mcp`. When the checkpoint can't be saved, the pull or import doesn't start, the site is unchanged, and the user is told why.
+spec-requirement-10: Before a pull or an import into an existing local site, WordPress Studio saves a checkpoint listed as "Before pull" or "Before import". This applies from any surface: the app, `studio pull`, `studio import`, an agent through `studio mcp`, and the Studio Code agent's pull and import tools apart from what spec-requirement-6 exempts. When the checkpoint can't be saved, the pull or import doesn't start, the site is unchanged, and the user is told why.
 
 origin: from-intent intent-constraint-6
 
 observed: pull and import always run into a site already registered (read `apps/cli/commands/pull.ts:2-3`, `apps/cli/commands/import.ts:312`). The Desktop app, `studio ui` and the agent run them through the CLI commands (read `apps/studio/src/modules/sync/lib/ipc-handlers.ts:181`, `apps/local/src/index.ts:2354`, `apps/cli/ai/host.ts:159-160`, `apps/cli/ai/host.ts:220-235`).
 
-spec-requirement-11: Adding a site from a backup or from a remote site in the Add site flow saves no checkpoint for the import or pull that fills the new site.
+spec-requirement-11: No checkpoint is saved for the import or pull that fills a new site: one added from a backup or from a remote site in the Add site flow, or one the Studio Code agent created earlier in the same turn.
 
-origin: derived intent-constraint-6 ("into an existing site, since both overwrite it"): the Add site flow creates an empty local site and then imports or pulls into it, so there is nothing of the user's to keep.
+origin: derived intent-constraint-6 ("into an existing site, since both overwrite it"): the Add site flow, and the agent asked for a local copy of a WordPress.com site, create an empty local site and then import or pull into it, so there is nothing of the user's to keep.
 
-observed: read `apps/ui/src/features/sites/add-site-dialog/import-panel.tsx:101-127` and `apps/ui/src/features/sites/add-site-dialog/connect-site.ts:143-149`.
+observed: read `apps/ui/src/features/sites/add-site-dialog/import-panel.tsx:101-127`, `apps/ui/src/features/sites/add-site-dialog/connect-site.ts:143-149`, and `packages/agent/node/skills/edit-manage-remote-site/SKILL.md:9` ("create a local site with `site_create`, then `site_pull` the WordPress.com site into it").
 
 spec-requirement-12: "Save checkpoint", in the site menu and in the site's Checkpoints list, saves a checkpoint now, with an optional name. `studio site checkpoint create --name "Before redesign"` does the same. Manual checkpoints are never deleted automatically.
 
@@ -214,7 +214,7 @@ spec-acceptance-criterion-6: Given a chat on a local site with checkpoints on, w
 
 spec-acceptance-criterion-7: Given the user edited the site in wp-admin after a prompt finished, when they send the next prompt and later restore to before it, then the wp-admin edit is present.
 
-spec-acceptance-criterion-8: Given a running turn, when the user answers the agent's question or steers a message, or the agent pulls or imports into the chat's site with its tools, then the list gains no checkpoint. Restoring the prompt's checkpoint undoes that pull or import too.
+spec-acceptance-criterion-8: Given a running turn, when the user answers the agent's question or steers a message, or the agent pulls or imports with its tools into the chat's site, whose checkpoint this prompt saved, then the list gains no checkpoint. Restoring the prompt's checkpoint undoes that pull or import too.
 
 spec-acceptance-criterion-9: Given a chat with several prompts that have checkpoints, when the user looks at any of those messages, then it offers "Restore to before this". Confirming it returns the site to its state when that message was sent.
 
@@ -224,9 +224,9 @@ spec-acceptance-criterion-11: Given a chat whose agent is working, then none of 
 
 spec-acceptance-criterion-12: Given a prompt whose checkpoint can't be saved, when the user sends it, then the agent answers it, its message offers no restore, and the chat says no checkpoint was saved for it.
 
-spec-acceptance-criterion-13: Given an existing local site with checkpoints on, when the user pulls or imports into it from the app, the CLI, or an agent through `studio mcp`, then a "Before pull" or "Before import" checkpoint is listed, holding the site as it was before. When that checkpoint can't be saved, the pull or import doesn't start, the site is unchanged, and the user is told why.
+spec-acceptance-criterion-13: Given an existing local site with checkpoints on, when the user pulls or imports into it from the app, the CLI, or an agent through `studio mcp`, or a Studio Code agent does with its tools in a turn whose prompt saved no checkpoint of that site, including a chat with no local site, then a "Before pull" or "Before import" checkpoint is listed, holding the site as it was before. When that checkpoint can't be saved, the pull or import doesn't start, the site is unchanged, and the user is told why.
 
-spec-acceptance-criterion-14: Given the Add site flow creating a site from a backup or a remote site, when it finishes, then the new site's Checkpoints list is empty.
+spec-acceptance-criterion-14: Given the Add site flow creating a site from a backup or a remote site, or the Studio Code agent creating a site and pulling into it in one turn, when it finishes, then the new site's Checkpoints list is empty.
 
 spec-acceptance-criterion-15: Given a local site, when the user chooses "Save checkpoint" in the site menu or in its Checkpoints list, with a name or without one, or runs `studio site checkpoint create --name "Before redesign"`, then the list shows a manual checkpoint with that name, or marked as saved by hand. No age or storage cleanup ever deletes it.
 
@@ -282,7 +282,6 @@ spec-exclusion-4: A prompt in a chat set to the site's live WordPress.com enviro
 
 ## Considered and not required
 
-- A pull or an import the agent runs during a turn into a site other than the chat's: it gets no checkpoint, because intent-constraint-4 rules out a checkpoint partway through a run. The turn points the agent at the chat's site (observed: `apps/cli/commands/ai/index.ts:633-637`).
 - A restore from the Checkpoints list or the CLI while an agent works in a chat on that site: it isn't blocked. Only the chat's own messages are (spec-requirement-8). The list and the CLI are used outside the chat.
 - A prompt or a manual save while a pull or an import writes the site: no guarantee about that checkpoint's contents. The "Before pull" or "Before import" checkpoint holds the state before it.
 - Two chats working on one site at once: restoring one prompt's checkpoint undoes the other chat's work too. Checkpoints are whole-site (intent-constraint-1), and the restore confirmation says everything since is undone.
@@ -292,7 +291,8 @@ spec-exclusion-4: A prompt in a chat set to the site's live WordPress.com enviro
 - A chat whose agent creates its site: its first prompt had no local site to save, so it gets no checkpoint (observed: `packages/agent/node/tools/create-site.ts:24-31`).
 - Reading not taken: `studio site checkpoint …` only under the hidden `site` group. The CLI lists every site command at the top level (observed: `apps/cli/index.ts:211-213`), so a command only there would be missing from `studio --help`.
 - Reading not taken: off also stops manual saves. The intent's case for off is the cost of automatic checkpoints on large sites.
-- Reading not taken: a pull or an import the agent runs during a turn also saves "Before pull" or "Before import". intent-constraint-4 says no checkpoint is taken partway through a run.
+- Reading not taken: a pull or an import the agent runs during a turn into the site its prompt's checkpoint holds also saves "Before pull" or "Before import". intent-constraint-4 says no checkpoint is taken partway through a run.
+- Reading not taken: no pull or import the agent runs during a turn saves a checkpoint, whatever its site. intent-constraint-4's reason, that restoring the prompt's checkpoint undoes the whole run, covers only the site that checkpoint holds, and intent-constraint-6 protects every existing site a pull or an import overwrites.
 - Reading not taken: the storage-cap notice once per site. The intent says Studio says so once.
 - Reading not taken: retention set per site. The intent gives per-site settings only for on/off.
 - Reading not taken: without a terminal, the CLI refuses restore and delete unless given a confirming flag. CLI commands don't prompt and do as asked without a terminal today (observed: `apps/cli/commands/uninstall.ts:103`).
