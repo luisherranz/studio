@@ -545,6 +545,25 @@ export async function saveCheckpoint(
 	}
 }
 
+/**
+ * Saves the "Before pull" or "Before import" checkpoint of a site the pull or import is about to
+ * overwrite. When it can't be saved, it throws, so the caller stops before changing the site.
+ */
+export async function saveCheckpointBefore(
+	site: StoreSite,
+	kind: 'pull' | 'import'
+): Promise< void > {
+	try {
+		await saveCheckpoint( site, { kind } );
+	} catch ( error ) {
+		throw new LoggerError(
+			__( 'Couldn’t save a checkpoint of the site, so it was left unchanged' ),
+			error,
+			'checkpoint'
+		);
+	}
+}
+
 /** The site's checkpoints, newest first, each with what deleting it frees. */
 export function listCheckpoints( siteId: string ): Promise< Checkpoint[] > {
 	return withExistingStore( siteId, [], readCheckpoints );

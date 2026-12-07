@@ -167,8 +167,8 @@ describe( 'checkpoint store', () => {
 		'deleting the %s checkpoint frees about what it reports and leaves every other one restoring exactly',
 		async ( which ) => {
 			// Each checkpoint alone holds one megabyte that doesn't compress.
-			const states = [];
-			const ids = [];
+			const states: ReturnType< typeof state >[] = [];
+			const ids: string[] = [];
 			for ( const [ index, name ] of [ 'a', 'b', 'c' ].entries() ) {
 				fs.rmSync( at( 'wp-content/uploads' ), { recursive: true, force: true } );
 				write( `wp-content/uploads/${ name }.jpg`, randomBytes( MB ) );
