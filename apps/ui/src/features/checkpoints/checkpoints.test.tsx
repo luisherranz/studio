@@ -179,6 +179,12 @@ describe( 'a site’s Checkpoints settings', () => {
 		)!;
 		expect( prompted ).toHaveTextContent( 'Homepage' );
 		expect( prompted ).toHaveTextContent( 'Deleting it frees 12 kB' );
+		// Every row has the same buttons; its details tell them apart.
+		for ( const name of [ 'Restore', 'Delete checkpoint' ] ) {
+			expect( within( prompted ).getByRole( 'button', { name } ) ).toHaveAccessibleDescription(
+				/Homepage · Deleting it frees 12 kB/
+			);
+		}
 		expect( screen.getByText( 'Before redesign' ) ).toBeVisible();
 		expect( screen.getByText( 'Before pull' ) ).toBeVisible();
 

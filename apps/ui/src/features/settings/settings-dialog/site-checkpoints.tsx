@@ -51,16 +51,21 @@ function CheckpointRow( {
 			title={ describeCheckpoint( checkpoint ) }
 			description={ details.filter( Boolean ).join( ' · ' ) }
 		>
-			<div className={ styles.checkpointActions }>
-				<Button onClick={ onRestore }>{ __( 'Restore' ) }</Button>
-				<IconButton
-					variant="muted-ghost"
-					destructive
-					icon={ <TrashIcon /> }
-					label={ __( 'Delete checkpoint' ) }
-					onClick={ onDelete }
-				/>
-			</div>
+			{ ( control ) => (
+				<div className={ styles.checkpointActions }>
+					<Button { ...control } onClick={ onRestore }>
+						{ __( 'Restore' ) }
+					</Button>
+					<IconButton
+						{ ...control }
+						variant="muted-ghost"
+						destructive
+						icon={ <TrashIcon /> }
+						label={ __( 'Delete checkpoint' ) }
+						onClick={ onDelete }
+					/>
+				</div>
+			) }
 		</SettingsRow>
 	);
 }
