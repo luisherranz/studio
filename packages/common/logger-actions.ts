@@ -54,6 +54,15 @@ export enum SiteCommandLoggerAction {
 	ENSURE_PHP_BINARY = 'ensurePhpBinary',
 }
 
+export enum CheckpointCommandLoggerAction {
+	SAVE = 'saveCheckpoint',
+	RESTORE = 'restoreCheckpoint',
+	DELETE = 'deleteCheckpoint',
+	PRUNE = 'pruneCheckpoints',
+	STOP_SITE = 'stopSite',
+	START_SITE = 'startSite',
+}
+
 export enum PullCommandLoggerAction {
 	LOAD_SITES = 'loadSites',
 	PREFLIGHT = 'preflight',
