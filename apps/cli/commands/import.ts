@@ -14,6 +14,7 @@ import { getImportStatusMessage } from '@studio/common/lib/import-progress';
 import { getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { hasAutomaticCheckpoints, saveCheckpointBefore } from 'cli/lib/checkpoints';
 import {
 	clearSiteLatestCliPid,
 	getSiteByFolder,
@@ -24,7 +25,6 @@ import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { DEFAULT_IMPORTER_OPTIONS, getImporter } from 'cli/lib/import-export/import/import-manager';
 import { getBackupFileType } from 'cli/lib/import-export/utils';
 import { assertStorageAvailable } from 'cli/lib/site-capacity';
-import { hasAutomaticCheckpoints, saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { reportSyncActivity } from 'cli/lib/sync-activity';

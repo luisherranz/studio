@@ -450,7 +450,8 @@ function readCheckpoint( db: DatabaseSync, seq: number ): Checkpoint {
 	return readCheckpoints( db ).find( ( checkpoint ) => checkpoint.id === id )!;
 }
 
-function checkpointNotFoundError(): LoggerError {
+/** The error for a checkpoint id the site doesn't have. */
+export function checkpointNotFoundError(): LoggerError {
 	return new LoggerError( __( 'Checkpoint not found.' ), undefined, 'checkpoint_not_found' );
 }
 
@@ -569,6 +570,7 @@ export function listCheckpoints( siteId: string ): Promise< Checkpoint[] > {
 	return withExistingStore( siteId, [], readCheckpoints );
 }
 
+/** Deletes the checkpoint, and the data no other checkpoint of the site holds. */
 export async function deleteCheckpoint( siteId: string, id: string ): Promise< void > {
 	const deleted = await withExistingStore( siteId, false, async ( db ) => {
 		await inTransaction( db, () => removeCheckpoints( db, [ findCheckpoint( db, id ).seq ] ) );

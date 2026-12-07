@@ -8,6 +8,7 @@ import { StudioArgv } from 'cli/types';
 
 const logger = new Logger< LoggerAction >();
 
+/** Deletes one of the site's checkpoints, whatever its kind. */
 export async function runCommand( siteFolder: string, checkpointId: string ): Promise< void > {
 	const site = await getSiteByFolder( siteFolder );
 	logger.reportStart( LoggerAction.DELETE, __( 'Deleting checkpoint…' ) );

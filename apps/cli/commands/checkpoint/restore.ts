@@ -2,6 +2,7 @@ import { CheckpointCommandLoggerAction as LoggerAction } from '@studio/common/lo
 import { __, sprintf } from '@wordpress/i18n';
 import {
 	assertCheckpointsSupported,
+	checkpointNotFoundError,
 	listCheckpoints,
 	restoreCheckpoint,
 } from 'cli/lib/checkpoints';
@@ -34,8 +35,9 @@ export async function runCommand(
 	const site = await getSiteByFolder( siteFolder );
 	return withSiteOperation( site.path, 'restore', async () => {
 		assertCheckpointsSupported( site );
+		// Before stopping the site, so a mistyped id leaves it running.
 		if ( ! ( await listCheckpoints( site.id ) ).some( ( { id } ) => id === checkpointId ) ) {
-			throw new LoggerError( __( 'Checkpoint not found.' ), undefined, 'checkpoint_not_found' );
+			throw checkpointNotFoundError();
 		}
 		await connectToDaemon();
 		try {
