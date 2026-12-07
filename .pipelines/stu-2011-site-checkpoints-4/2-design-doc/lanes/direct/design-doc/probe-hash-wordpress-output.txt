@@ -1,0 +1,4 @@
+# node .pipelines/stu-2011-site-checkpoints-4/2-design-doc/lanes/direct/design-doc/probe-hash-wordpress.mjs wp-files/latest/wordpress   (node v26.14.0; two runs; WordPress core: 468 directories, find -type d)
+{ files: 3783, MB: '110.1', ms: 119 }
+{ files: 3783, MB: '110.1', ms: 100 }
+directories: 468
