@@ -1,5 +1,9 @@
 import { formatTopUpOptionCreditsLabel } from '@studio/common/lib/studio-assistant-top-up-pricing';
 import {
+	DEFAULT_CHECKPOINT_RETENTION,
+	type CheckpointRetention,
+} from '@studio/common/lib/user-settings/preferences';
+import {
 	clampQuotaFraction,
 	formatCreditPercentage,
 	formatQuotaPercentage,
@@ -52,7 +56,6 @@ import { OfflineNotice } from '@/features/settings/offline-banner';
 import { SettingsGroup, SettingsRow, SettingsSelect, SettingsToggle } from './rows';
 import styles from './style.module.css';
 import type { PlanPurchase, SiteLimit } from '@/data/core';
-import type { CheckpointRetention } from '@studio/common/lib/user-settings/preferences';
 import type { ReactNode } from 'react';
 
 const DEFAULT_PREVIEW_SITE_LIMIT = 10;
@@ -541,7 +544,7 @@ function SiteLimitsUsage() {
 	);
 }
 
-// Checkpoints need no WordPress.com account, so this group shows when signed out too.
+// The app's checkpoint settings, and the space every site's checkpoints use.
 function CheckpointsUsage() {
 	const locale = useUserLocale();
 	const { data: preferences } = useUserPreferences();
@@ -577,7 +580,7 @@ function CheckpointsUsage() {
 			>
 				<SettingsSelect< CheckpointRetention >
 					label={ __( 'Keep checkpoints for' ) }
-					value={ preferences?.checkpointRetention ?? '30' }
+					value={ preferences?.checkpointRetention ?? DEFAULT_CHECKPOINT_RETENTION }
 					disabled={ ! preferences }
 					options={ [
 						{ value: '7', label: __( '7 days' ) },

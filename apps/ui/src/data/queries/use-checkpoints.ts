@@ -149,7 +149,6 @@ export function useCheckpointCapNotice(): void {
 				description: __(
 					'Its checkpoints passed 5 GB, so the oldest automatic ones were deleted to make room.'
 				),
-				durationMs: 0,
 			}
 		);
 		savePreferences( { checkpointCapNotice: { ...notice, shown: true } } );
