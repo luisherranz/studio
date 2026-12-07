@@ -34,22 +34,31 @@ function CheckpointRow( {
 	onDelete: () => void;
 } ) {
 	const locale = useUserLocale();
+	const { origin } = checkpoint;
 	const details = [
 		new Date( checkpoint.createdAt ).toLocaleString( locale, {
 			dateStyle: 'medium',
 			timeStyle: 'short',
 		} ),
-		checkpoint.origin.kind === 'prompt' ? checkpoint.origin.chatTitle : undefined,
 		sprintf(
 			/* translators: %s: disk space, e.g. 12 kB */
 			__( 'Deleting it frees %s' ),
 			formatCheckpointSize( checkpoint.frees, locale )
 		),
-	];
+		// Last, as it can be as long as a prompt. An untitled chat is named by its first prompt.
+		origin.kind === 'prompt' && origin.chatTitle !== origin.prompt ? origin.chatTitle : undefined,
+	]
+		.filter( Boolean )
+		.join( ' · ' );
 	return (
 		<SettingsRow
 			title={ describeCheckpoint( checkpoint ) }
-			description={ details.filter( Boolean ).join( ' · ' ) }
+			clampTitle
+			description={
+				<span className={ styles.checkpointDetails } title={ details }>
+					{ details }
+				</span>
+			}
 		>
 			{ ( control ) => (
 				<div className={ styles.checkpointActions }>

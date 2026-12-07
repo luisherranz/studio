@@ -1,0 +1,15 @@
+# The agent's site_import into an existing site other than the chat's saves no checkpoint of it
+# Commit fc118770b, my own WordPress Studio, model local-llm/scripted.
+
+$ studio site create --path ck-target --name "Checkpoint Target" --skip-browser --no-start
+$ studio checkpoint list --path ck-target
+No checkpoints
+
+$ studio code --json --path ck-one 'call site_import {"nameOrPath":"ck-target","importFile":"<worktree>/test-fixtures/backups/local-backup.zip"}'
+(tool_execution_end) Imported <worktree>/test-fixtures/backups/local-backup.zip into "Checkpoint Target".
+
+$ studio checkpoint list --path ck-target
+No checkpoints
+
+$ studio checkpoint list --path ck-one --format json   (newest)
+{"id": "88ea31b8", "createdAt": "2026-12-07T18:00:31.239Z", "origin": {"kind": "prompt"}}

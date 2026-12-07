@@ -169,24 +169,30 @@ describe( 'a site’s Checkpoints settings', () => {
 		} ),
 		makeCheckpoint( { id: 'named', origin: { kind: 'manual', name: 'Before redesign' } } ),
 		makeCheckpoint( { id: 'pull', origin: { kind: 'pull' } } ),
+		// A chat's first prompt, which also names the chat.
+		makeCheckpoint( {
+			id: 'first',
+			origin: { kind: 'prompt', prompt: 'Start a bakery site', chatTitle: 'Start a bakery site' },
+		} ),
 	];
 
 	it( 'lists each checkpoint with where it came from and what deleting it frees', async () => {
 		const { connector } = setup( { checkpoints: { [ SITE.id ]: rows } }, { path: settings } );
 
-		const prompted = ( await screen.findByText( 'Make the header brown' ) ).closest< HTMLElement >(
-			'[data-settings-row]'
-		)!;
-		expect( prompted ).toHaveTextContent( 'Homepage' );
-		expect( prompted ).toHaveTextContent( 'Deleting it frees 12 kB' );
+		const prompt = await screen.findByText( 'Make the header brown' );
+		// A long prompt is cut to two lines, so hovering shows all of it.
+		expect( prompt ).toHaveAttribute( 'title', 'Make the header brown' );
+		const prompted = prompt.closest< HTMLElement >( '[data-settings-row]' )!;
 		// Every row has the same buttons; its details tell them apart.
 		for ( const name of [ 'Restore', 'Delete checkpoint' ] ) {
 			expect( within( prompted ).getByRole( 'button', { name } ) ).toHaveAccessibleDescription(
-				/Homepage · Deleting it frees 12 kB/
+				/Deleting it frees 12 kB · Homepage$/
 			);
 		}
 		expect( screen.getByText( 'Before redesign' ) ).toBeVisible();
 		expect( screen.getByText( 'Before pull' ) ).toBeVisible();
+		// The chat's name isn't repeated when it is the prompt itself.
+		expect( screen.getAllByText( /Start a bakery site/ ) ).toHaveLength( 1 );
 
 		fireEvent.click( within( prompted ).getByRole( 'button', { name: 'Delete checkpoint' } ) );
 		const dialog = await screen.findByRole( 'alertdialog', { name: 'Delete checkpoint?' } );
