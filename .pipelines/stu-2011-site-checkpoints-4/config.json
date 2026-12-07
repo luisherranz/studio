@@ -1,0 +1,252 @@
+{
+  "target-phase": 4,
+  "base-branch": "radical-pipelines",
+  "worktree-folder-root": ".worktrees",
+  "landing-commit-format": "{subject} (orchestrator)",
+  "commit-format": "`<imperative description> ({profile})`: one clear, descriptive line, focused on what and why.\nThe orchestrator's commits end with `(orchestrator)`, and a commit a person makes with an agent outside a pipeline with `(assisted)`.",
+  "guardrails": {
+    "lint": {
+      "text": "Run oxlint with `--fix` and Prettier with `--write` on every JavaScript and TypeScript file outside `.pipelines/` that the change adds or modifies since `{merge-base}`, and ESLint with `--fix` on every CSS file it adds or modifies there, committed or not, and confirm they report no errors. ESLint checks only stylesheets; oxlint checks the code. Never lint or format the whole repository:\n\n```sh\nchanged() { git diff --name-only --diff-filter=d {merge-base} -- \"$@\" ':!.pipelines'; git ls-files --others --exclude-standard -- \"$@\" ':!.pipelines'; }\nchanged '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.mts' '*.cts' '*.tsx' | xargs -r npx oxlint --fix\nchanged '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.mts' '*.cts' '*.tsx' | xargs -r npx prettier --write\nchanged '*.css' | xargs -r npx eslint --fix\n```",
+      "profiles": [
+        "implementer"
+      ]
+    },
+    "lint-review": {
+      "text": "Run oxlint and Prettier with `--check`, without fixing anything, on every JavaScript and TypeScript file outside `.pipelines/` that the change adds or modifies since `{merge-base}`, and ESLint, without `--fix`, on every CSS file it adds or modifies there, committed or not, and confirm they report no errors. ESLint checks only stylesheets; oxlint checks the code. Never lint or format the whole repository:\n\n```sh\nchanged() { git diff --name-only --diff-filter=d {merge-base} -- \"$@\" ':!.pipelines'; git ls-files --others --exclude-standard -- \"$@\" ':!.pipelines'; }\nchanged '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.mts' '*.cts' '*.tsx' | xargs -r npx oxlint\nchanged '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.mts' '*.cts' '*.tsx' | xargs -r npx prettier --check\nchanged '*.css' | xargs -r npx eslint\n```",
+      "profiles": [
+        "reviewer"
+      ]
+    },
+    "typecheck": {
+      "text": "Run `npm run typecheck` and confirm it passes.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "tests": {
+      "text": "Run the tests relevant to the change with `node .pipelines/bin/env.mjs test unit <paths> --agent {agent}` (every test file the change adds or modifies, and the tests of the modules it changes) and confirm they pass. Never run `npm test` directly: it also runs the CLI e2e tests, outside your own Studio.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "cli-e2e-filtered": {
+      "text": "When the change alters the CLI or code it runs (`apps/cli`, `packages/`), run the CLI e2e files that cover it with `node .pipelines/bin/env.mjs test cli-e2e <files> --agent {agent}`. They must pass.",
+      "profiles": [
+        "implementer"
+      ]
+    },
+    "cli-e2e-whole": {
+      "text": "When the change alters the CLI or code it runs (`apps/cli`, `packages/`), run every CLI e2e file once with `node .pipelines/bin/env.mjs test cli-e2e --agent {agent}`. It must pass.",
+      "profiles": [
+        "reviewer"
+      ]
+    },
+    "e2e-filtered": {
+      "text": "When the change alters what the desktop app does (`apps/studio`, `apps/ui`, `apps/cli`, `packages/`), run the specs under `apps/studio/e2e/` that cover it with `node .pipelines/bin/env.mjs test e2e <spec paths> --agent {agent}`. They must pass.",
+      "profiles": [
+        "implementer"
+      ]
+    },
+    "e2e-whole": {
+      "text": "When the change alters what the desktop app does (`apps/studio`, `apps/ui`, `apps/cli`, `packages/`), run the whole suite once with `node .pipelines/bin/env.mjs test e2e --agent {agent}`. It must pass.",
+      "profiles": [
+        "reviewer"
+      ]
+    },
+    "knip": {
+      "text": "Run `npm run knip` and confirm it reports nothing.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "light-and-dark": {
+      "text": "When the change affects UI or CSS, verify the result in a running app in both the light and the dark color scheme, and record what was checked in each.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "agent-evals": {
+      "text": "When the change touches the Studio Code system prompt, a tool's definition, description, or result shape, or an agent skill or instruction, update the affected assertions in `scripts/eval/promptfoo.config.yaml` and run the affected cases with `node .pipelines/bin/env.mjs eval --filter-pattern \"<case>\" --agent {agent}`. When the command reports that your Studio has no login, say so and flag the cases for a human eval run instead of skipping them silently.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "agents-md": {
+      "text": "Follow `AGENTS.md` and the READMEs and design docs it points to for the areas the change touches, including its Common Pitfalls and its rule on code comments.",
+      "profiles": [
+        "design-doc-producer",
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "scope": {
+      "text": "Change only what the intent requires: no unrelated refactor, and no change to existing behavior the intent does not ask for.",
+      "profiles": [
+        "spec-producer",
+        "design-doc-producer",
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "present-need": {
+      "text": "Require, design, and build only what the intent asks for or a use the code at `{merge-base}` already has needs. What only a later change, an unmerged change, or a use nobody has yet would need stays out.",
+      "profiles": [
+        "spec-producer",
+        "design-doc-producer",
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "least-machinery": {
+      "text": "Of the approaches that satisfy the spec, take the one a reader new to the code follows with the least to learn: the fewest new concepts, layers, and indirections.\n\n- Prefer code written out and read in place to code discovered, generated, or inferred.\n- Prefer a check whose failure reads plainly to a guarantee whose failure the reader must decode, whatever stage each runs at.\n- Add no dependency on a tool, a build step, or a runtime the code does not already depend on.\n- Keep repetition between sibling modules when removing it adds a concept. `AGENTS.md`'s rules on single implementations still bind.",
+      "profiles": [
+        "design-doc-producer",
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "test-value": {
+      "text": "Plan and write a test for a behavior a user or a caller can observe and that can break. Write none for how the code is built, or for a behavior another test covers. Follow the testing conventions `AGENTS.md` points to for the area.",
+      "profiles": [
+        "design-doc-producer",
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "normal-use": {
+      "text": "Write code for what normal use of the change produces. Leave a case normal use rarely produces uncovered, and record it, rather than add code that detects or supports it. Let an error surface rather than catch it to hide it or return a default.",
+      "profiles": [
+        "design-doc-producer",
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "short-artifacts": {
+      "text": "State each requirement or decision once, with its reason and the alternatives you set aside. Leave out what a reader does not need to act on it, and detail the code itself will show.",
+      "profiles": [
+        "spec-producer",
+        "design-doc-producer"
+      ]
+    },
+    "left-out": {
+      "text": "Record whatever these guardrails keep out that the work would otherwise have included: what it is, what it would give, and why it stays out. Record it in one section of your artifact, or of your review, so a reader finds every such item in one place.",
+      "profiles": [
+        "spec-producer",
+        "design-doc-producer",
+        "implementer",
+        "reviewer"
+      ]
+    }
+  },
+  "resources": {
+    "studio-cli": {
+      "text": "The `studio` CLI from this worktree, with a Studio of your own that shares nothing with the owner's or another agent's: its own home, config, daemon, sites, ports, and temp files. Run it only as `node .pipelines/bin/env.mjs studio --agent {agent} -- <command>` from the worktree root, never as `node apps/cli/dist/cli/main.mjs` or through the `cli:*` scripts: the script builds the CLI first when the code changed since, taking turns with the worktree's other agents, and runs it with your environment. A relative `--path` is a site in your own sites folder. Nothing it runs opens a window: browser, Finder, and editor calls are logged instead. Deleting a site with its files deletes them for good. Requests for the owner's password are refused, so never give a site a custom domain or HTTPS. Your daemon and sites stop by themselves after 30 minutes without use, keeping their data, and the next command starts them again. `node .pipelines/bin/env.mjs status` shows what the worktree's agents run.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "studio-servers": {
+      "text": "Three browser apps of this worktree, each started with `node .pipelines/bin/env.mjs <app> up --agent {agent}`, which builds what it needs, starts it on a port of your own, and prints its URL; later calls print it again at once:\n\n- `ui`: the `studio ui` app, serving `apps/ui` and `apps/local` with your own Studio. Dismiss the welcome tour.\n- `web`: Studio on the web, `apps/ui` over its `static` connector, with sites in WordPress Playground.\n- `playground`: real `apps/ui` components with sample data and no backend, in light and dark (`apps/ui/src/dev/README.md`).\n\nOpen them with a browser tool. The apps follow the system color scheme: emulate `prefers-color-scheme` to check light and dark. Each stops after 30 minutes without use, and `up` starts it again; `node .pipelines/bin/env.mjs down <app> --agent {agent}` stops it.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "scripted-llm": {
+      "text": "A scripted OpenAI-compatible model server for driving real Studio Code turns in `studio ui` or `studio code` without a WordPress.com login or AI credits: `node .pipelines/bin/env.mjs llm up --agent {agent}` starts it on a port of your own, prints its URL, and configures your Studio's Local LLM provider to use `local-llm/scripted`. Queue the next assistant turn (or an array of turns) with `POST <url>_next` (`{ text?, tool?, args?, tools?, delayMs?, error?: { status?, message? } }`), clear the queue with `DELETE <url>_next`, and inspect the requests Studio sent with `GET <url>_requests` (`DELETE <url>_requests` to clear). When the queue is empty, a user message containing `call <tool> <json>` calls that tool, a tool result replies with `Tool result: \u2026`, and anything else replies `Scripted reply.`. Stops after 30 minutes without use, or with `node .pipelines/bin/env.mjs down llm --agent {agent}`.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "cli-e2e": {
+      "text": "The CLI e2e tests (`*.e2e.test.ts` under `apps/cli`), run with your own Studio, one file at a time: `node .pipelines/bin/env.mjs test cli-e2e [<files>] --agent {agent}`, every file when none is given.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "desktop-e2e": {
+      "text": "The desktop app's Playwright suite (`apps/studio/e2e/`), run in a Linux container so nothing opens on the owner's screen: `node .pipelines/bin/env.mjs test e2e [<spec paths>] --agent {agent}`, the whole suite when no path is given (about 4 minutes). The first run in a worktree installs and packages the app in the container (about 3 minutes); later runs package it again only when code outside `apps/studio/e2e/`, `playwright.config.ts`, and `test-fixtures/` changed (about 25 seconds). Results, traces, and daemon logs go to `test-results/` at the worktree root, replaced by each run. Runs in a worktree take turns, and the machine runs at most two at once: a run may wait, says what it waits for, and starts by itself; let it wait. Never run `npm run e2e` or Playwright on the host. The container runs Linux, so what only macOS has, such as Spotlight, signing, the app menu, and the keychain, stays untested: say so when the change touches it.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    },
+    "evals": {
+      "text": "The Studio Code eval suite (`scripts/eval/README.md`): `node .pipelines/bin/env.mjs eval --filter-pattern \"<case>\" --agent {agent}` builds the CLI in its turn and runs the cases. It needs a WordPress.com login in your Studio, and consumes AI credits; without a login the command says so. Run only the affected cases, one run at a time; the full suite (~25 minutes) only when the change touches the system prompt.",
+      "profiles": [
+        "implementer",
+        "reviewer"
+      ]
+    }
+  },
+  "variables": {
+    "agent": "{pipeline-slug}-{role}"
+  },
+  "lanes": {
+    "spec-producer": {
+      "focused": {
+        "brief": "Require only what the intent asks for or a use the code at `{merge-base}` already has needs: no unrelated refactor, no change to existing behavior the intent does not ask for, and nothing that only a later change, an unmerged change, or a use nobody has yet would need. Record in one section of the spec whatever this keeps out that you would otherwise have required: what it is, what it would give, and why it stays out."
+      }
+    },
+    "design-doc-producer": {
+      "direct": {},
+      "simpler": {
+        "after": [
+          "direct"
+        ],
+        "brief": "Design an approach that satisfies the spec with less than the previous candidates: fewer new concepts, layers, and indirections, and less for a reader new to the code to learn."
+      }
+    },
+    "reviewer": {
+      "maintainer": {
+        "brief": "You review this change as the lead developer who will merge and maintain it. You would rather merge a small change that does less, and fix later what turns up, than hold it until every case is covered.\n\n1. **Review it yourself.** Read the issue and the diff, and run the change the way its user would. For each part, ask whether the issue needs it now and whether plainer code would do. Notice how it feels to use.\n2. **Get two defect reviews.** At the same time, start two subagents: one on the model your tool finds by the name `astra`, one on the model it finds by the name `neon`. In a later review, continue the same two subagents. Give each the issue, the code you are reviewing in this turn, and how to run it, with `{agent}-astra` and `{agent}-neon` as their `--agent` names. Ask each to report only defects: what someone does, what happens, what should happen, and how to reproduce it.\n3. **Use their reports to see what you missed.** What you ask of the author is your decision, not theirs. For each defect they report:\n    - Check that it is real. Leave it out when it is not.\n    - Ask for a fix when people will meet it in normal use of the change, or when it breaks something that works today.\n    - Ask to remove or narrow the part that has it when the issue does not need that part.\n    - Otherwise ask for nothing, and list it under \"Left for later\" in one line.\n4. **Write one short review**, in this order:\n    - what is right and should stay;\n    - your main concerns: the few things you would hold the merge for, each with your reason and the simpler alternative;\n    - smaller things you ask the author to fix;\n    - left for later."
+      }
+    }
+  },
+  "consolidation-briefs": {
+    "spec-producer": "Require only what the intent asks for or a use the code at `{merge-base}` already has needs: no unrelated refactor, no change to existing behavior the intent does not ask for, and nothing that only a later change, an unmerged change, or a use nobody has yet would need. Record in one section of the spec whatever this keeps out that you would otherwise have required: what it is, what it would give, and why it stays out.",
+    "design-doc-producer": "Take the candidate a reader new to the code follows with the least to learn. Take a part of another candidate where the spec fails without it, or where it brings the change closer to the intent's goal within the guardrails."
+  },
+  "models": {
+    "spec-producer": {
+      "model": "opus",
+      "subagent-model": "haiku"
+    },
+    "spec-producer-focused": {
+      "model": "opus",
+      "subagent-model": "haiku"
+    },
+    "design-doc-producer": {
+      "model": "opus",
+      "subagent-model": "haiku"
+    },
+    "design-doc-producer-direct": {
+      "model": "opus",
+      "subagent-model": "haiku"
+    },
+    "design-doc-producer-simpler": {
+      "model": "opus",
+      "subagent-model": "haiku"
+    },
+    "implementer": {
+      "model": "opus",
+      "subagent-model": "sonnet"
+    },
+    "reviewer-maintainer": {
+      "model": "opus",
+      "subagent-model": "astra"
+    }
+  },
+  "orchestrator-directions": [
+    "Do not open the pull request.",
+    "On an owner escalation, stop and leave it pending for the owner."
+  ]
+}
