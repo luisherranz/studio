@@ -1,0 +1,21 @@
+# Store growth by chunk size and store page size. Site: wp-files/latest/wordpress plus the
+# playground-backup.zip database, grown by 40,000 postmeta rows (CK_GROW=1) or as shipped (last row).
+# Ran probe-chunk-size.test.ts (copied to apps/cli/lib/tests/ and run with vitest, Node v26.14.0,
+# SQLite 3.54.1) with CK_CHUNK and CK_PAGE read by a temporary override of CHUNK_SIZE and page_size.
+# first: store bytes after the first save; noChange: growth of a save with no change;
+# rowsChangeAvg: average growth per save over 20 saves each after inserting one option and updating
+# another; themeChangeAvg: average growth per save over 20 saves each after appending 3 KB to a theme
+# file; list: frees of the three newest checkpoints.
+{"chunk":"4096","page":"4096","dbBytes":6467584,"first":63873024,"firstMs":1639,"noChange":0,"noChangeMs":143,"themeChange":0,"rowsChangeAvg":54272,"themeChangeAvg":3891.2,"list":[2468,894,1453]}
+{"chunk":"4096","page":"65536","dbBytes":6455296,"first":54984704,"firstMs":1652,"noChange":0,"noChangeMs":139,"themeChange":0,"rowsChangeAvg":52428.8,"themeChangeAvg":3276.8,"list":[2467,894,1451]}
+{"chunk":"16384","page":"4096","dbBytes":6463488,"first":51159040,"firstMs":1324,"noChange":0,"noChangeMs":129,"themeChange":0,"rowsChangeAvg":35840,"themeChangeAvg":6963.2,"list":[9060,7416,5801]}
+{"chunk":"16384","page":"65536","dbBytes":6492160,"first":51183616,"firstMs":1319,"noChange":0,"noChangeMs":131,"themeChange":0,"rowsChangeAvg":32768,"themeChangeAvg":3276.8,"list":[9059,7421,5806]}
+{"chunk":"65536","page":"4096","dbBytes":6471680,"first":44822528,"firstMs":1395,"noChange":0,"noChangeMs":143,"themeChange":4096,"rowsChangeAvg":60211.2,"themeChangeAvg":20070.4,"list":[34544,32920,31262]}
+{"chunk":"65536","page":"65536","dbBytes":6500352,"first":50921472,"firstMs":1386,"noChange":0,"noChangeMs":134,"themeChange":0,"rowsChangeAvg":78643.2,"themeChangeAvg":22937.6,"list":[34577,32948,31296]}
+# Database as shipped (823 KB), 16 KB chunks, 64 KB pages:
+{"chunk":"16384","page":"65536","dbBytes":823296,"first":46465024,"firstMs":1246,"noChange":0,"noChangeMs":121,"themeChange":0,"rowsChangeAvg":19660.8,"themeChangeAvg":6553.6,"list":[9061,7419,5804]}
+# 16 KB chunks that don't compress fit three to a 64 KB page (the store test of deletes saw 1 MB of
+# uploads take 21 pages). Chunks 64 bytes shorter fit four. Grown database again, 64 KB pages:
+{"chunk":"12288","page":"65536","dbBytes":6479872,"first":49741824,"firstMs":1347,"noChange":0,"noChangeMs":131,"themeChange":0,"rowsChangeAvg":36044.8,"themeChangeAvg":3276.8,"list":[2458,892,5804]}
+{"chunk":"16320","page":"65536","dbBytes":6475776,"first":48889856,"firstMs":1324,"noChange":0,"noChangeMs":131,"themeChange":0,"rowsChangeAvg":36044.8,"themeChangeAvg":6553.6,"list":[9158,7528,5902]}
+{"chunk":"16384","page":"65536","dbBytes":6467584,"first":51183616,"firstMs":1328,"noChange":0,"noChangeMs":131,"themeChange":0,"rowsChangeAvg":32768,"themeChangeAvg":3276.8,"list":[9058,7422,5797]}

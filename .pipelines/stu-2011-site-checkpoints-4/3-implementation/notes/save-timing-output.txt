@@ -1,0 +1,4 @@
+Idle saves: 1093 ms (exit 0), 390 ms (exit 0), 391 ms (exit 0)
+Save under load 0: 475 ms (exit 0); page loads by status {"200":15}; WP-CLI writes exit 0,0
+Save under load 1: 461 ms (exit 0); page loads by status {"200":26}; WP-CLI writes exit 0,0
+Save under load 2: 462 ms (exit 0); page loads by status {"200":26}; WP-CLI writes exit 0,0
