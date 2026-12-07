@@ -17,7 +17,7 @@ New components:
 
 Modified components:
 
-- The Studio Code turn (`apps/cli/commands/ai/index.ts`) saves the prompt's checkpoint, records it on the prompt's session entry, and gives the agent a host whose pull and import skip their own checkpoint.
+- The Studio Code turn (`apps/cli/commands/ai/index.ts`) saves the prompt's checkpoint, records it on the prompt's session entry, and gives the agent a host whose pull and import skip their own checkpoint for that site and for a site the agent created in the turn.
 - `import`, `pull` and `pull-archive` save "Before import" or "Before pull", and take a hidden `--no-checkpoint`.
 - `site delete` removes the site's store. `apps/cli/index.ts` registers the `checkpoint` group at the top level and under the hidden `site` group.
 - Site operations gain a `restore` kind and its labels.
@@ -35,10 +35,12 @@ Untouched, but relevant:
 Data flow:
 
 - Prompt: app or terminal → `runAgentTurn` → checkpoint store (in process) → `studio.user_prompt` entry with the checkpoint → agent.
-- Pull or import: app, terminal or `studio mcp` → `import`/`pull` command → checkpoint store (in process) → the pull or import. The turn's agent → turn host → the same command with the checkpoint skipped.
+- Pull or import: app, terminal or `studio mcp` → `import`/`pull` command → checkpoint store (in process) → the pull or import. The turn's agent → turn host → the same command, with the checkpoint skipped for the site the prompt's checkpoint holds and for a site the agent created in the turn.
 - App action: `apps/ui` → connector → IPC handler or `apps/local` route → `@studio/common/sites/checkpoints.ts` → `studio checkpoint …` → checkpoint store. Three actions don't run a command. "Delete all", "Clear all" and the storage total act on store folders directly through the same shared module, and the per-site setting goes through `sites/metadata.ts`.
 
 ## Decisions
+
+Claims cite the code at `cb038875`, before this change.
 
 design-doc-decision-1: One SQLite file per site keeps each path's versions, marked with the checkpoints that hold them
 
@@ -164,24 +166,34 @@ Every prompt and every queued prompt starts in `runAgentTurn`, from the app or a
 **Trade-offs:** a chat renamed later still shows the old title on its checkpoints. A prompt starts only after its checkpoint is saved, which takes seconds on a site's first checkpoint.
 **Claims:** observed: one function runs every turn on both paths. It refreshes the site record, then records the prompt's entry, then starts the agent (read `apps/cli/commands/ai/index.ts:614-713`). Steers are recorded inside the running turn with `source: 'steer'` (read `index.ts:722-753`), and answers too (read `index.ts:596-609`). The entry already carries `inputId` (read `index.ts:688-698`). The terminal adapter has `showInfo` (read `apps/cli/ai/output-adapter.ts:31`). The app shows a chat's title, or else its first prompt (read `apps/ui/src/features/chats/session-view/session-chat-actions.tsx:4-7`), and the config keeps the title the user gave (read `packages/common/lib/config/schema.ts:143-145`).
 
-design-doc-decision-7: "Before pull" and "Before import" inside the commands, skipped for the agent's turn and the Add site flow
+design-doc-decision-7: "Before pull" and "Before import" inside the commands, skipped only for a site the prompt's checkpoint holds or a site just created
 
 **Serves:** spec-requirement-6, spec-requirement-10, spec-requirement-11, spec-requirement-13
 **Decision:**
 - The `import`, Reprint `pull` and archive `pull` commands save "Before import" or "Before pull" first thing under their `import` operation, before they stop or write the site. They do so only when the run will change the site, not on `--dry-run`.
 - When that save fails, the command fails and the site is unchanged. When automatic checkpoints are off or the site is MySQL, the command runs as today.
 - Each `runCommand` takes an option that skips this checkpoint, which the yargs builders expose as the hidden `--no-checkpoint`.
-- `studio mcp` uses `cliAgentHost` as it is, so the agent's pull and import save the checkpoint. The host the Studio Code turn builds passes the skip option, because the prompt's checkpoint already holds the site.
+- `studio mcp` uses `cliAgentHost` as it is, so the agent's pull and import always save the checkpoint.
+- The host the Studio Code turn builds passes the skip option for two targets only:
+  - the site this turn's prompt saved a checkpoint of (design-doc-decision-6), which already holds it;
+  - a site the agent created through that host earlier in this turn, which holds nothing of the user's.
+
+  Both are facts of the current turn, since a terminal chat runs all its turns through one host. Any other target runs as it does through `studio mcp`: it saves its own checkpoint, or the pull or import stops. That includes the chat's site when its prompt saved no checkpoint, and every site in a chat with no local site.
 - The Add site flow passes the skip option through `importSiteFromBackup` and `pullSite`.
 
 **Alternatives:**
+- Skipping every pull and import the turn's agent runs. A site other than the prompt's would be overwritten with nothing to restore it from, which fails spec-requirement-10.
+- Skipping for the chat's current site. Creating a site moves the chat to it during the turn, and a prompt whose checkpoint failed holds nothing. The site the prompt's checkpoint holds is what the exemption rests on.
 - Telling a new site from its record. Its record doesn't say whether it was just created.
 - Reusing `--suppress-tracks-event`, which the Add site import already passes. A flag named for analytics would gain a second meaning.
 - A process-wide "inside a turn" flag that the commands read. It is hidden state.
 - Saving in each caller instead of the commands. Every surface would repeat it.
 
-**Trade-offs:** the skip option is threaded through the connector, IPC, the route and the shared functions for one flow.
-**Claims:** observed: pull and import hold the site under `import` (read `apps/cli/commands/import.ts:285-287`, `apps/cli/commands/pull.ts:429`, `apps/cli/commands/pull-archive.ts:293`). Pull has `--dry-run` (read `apps/cli/commands/pull.command.ts:61`). The turn builds its host by spreading `cliAgentHost`, and `studio mcp` uses `cliAgentHost` itself (read `apps/cli/commands/ai/index.ts:194-233`, `apps/cli/ai/runtimes/mcp/index.ts:275`). The host's import and pull call the commands' `runCommand` (read `apps/cli/ai/host.ts:159-160`, `apps/cli/ai/host.ts:220-235`). The Add site flow creates the site, then imports with `suppressTracksEvent` or pulls (read `apps/ui/src/features/sites/add-site-dialog/import-panel.tsx:99-127`, `connect-site.ts:143-149`).
+**Trade-offs:** the skip option is threaded through the connector, IPC, the route and the shared functions for the Add site flow.
+**Claims:**
+- observed: pull and import hold the site under `import` (read `apps/cli/commands/import.ts:285-287`, `apps/cli/commands/pull.ts:429`, `apps/cli/commands/pull-archive.ts:293`). Pull has `--dry-run` (read `apps/cli/commands/pull.command.ts:61`). The host's import and pull call the commands' `runCommand` (read `apps/cli/ai/host.ts:159-160`, `apps/cli/ai/host.ts:220-235`). The Add site flow creates the site, then imports with `suppressTracksEvent` or pulls (read `apps/ui/src/features/sites/add-site-dialog/import-panel.tsx:99-127`, `connect-site.ts:143-149`).
+- observed: the turn builds its host once per `studio code` process by spreading `cliAgentHost`, and every turn of a terminal chat runs with it (read `apps/cli/commands/ai/index.ts:194-233`, turns started at `873`, `903`, `1079` and `1097`). `studio mcp` uses `cliAgentHost` itself (read `apps/cli/ai/runtimes/mcp/index.ts:275`).
+- observed: `site_import` and `site_pull` take any local site by name or path (read `packages/agent/node/tools/import-site.ts:10`, `pull-site.ts:14`). `site_create` creates the site through the host, then moves the chat to it (read `packages/agent/node/tools/create-site.ts:22-31`, `apps/cli/commands/ai/index.ts:207-217`). The `edit-manage-remote-site` skill tells the agent to create a local site and then pull into it (read `packages/agent/node/skills/edit-manage-remote-site/SKILL.md:9`).
 
 design-doc-decision-8: The settings are optional config fields, shaped like the admin-bar setting
 
@@ -326,7 +338,7 @@ The existing import and pull routes accept `skipCheckpoint`, and `GET /version` 
 ## Failure modes and observability
 
 - **A prompt's checkpoint fails** (disk full, store busy past its timeout, no `backup()`): the turn runs. The entry records the reason, the app shows the note, and the terminal prints it.
-- **A "Before" checkpoint fails** (pull, import, restore): the command fails, saying the checkpoint couldn't be saved and why, and the site is unchanged. The app shows the command's error as it shows those commands' errors today, and the CLI exits non-zero.
+- **A "Before" checkpoint fails** (pull, import, restore): the command fails, saying the checkpoint couldn't be saved and why, and the site is unchanged. The app shows the command's error as it shows those commands' errors today, the agent's pull or import tool returns it, and the CLI exits non-zero.
 - **A restore fails after stopping the site:** the command reports the error and starts the site again if it was running. The folder may be half restored, and "Before restore" returns it.
 - **A damaged store:** `list` and saves fail with SQLite's error, and "Delete all" removes the store.
 - **A busy site:** a refused restore, and an operation refused during a restore, report the existing `site_busy` error, which names the operation.
@@ -353,9 +365,10 @@ The existing import and pull routes accept `skipCheckpoint`, and `GET /version` 
 - new CLI e2e test on a site switched to MySQL as the FAQ describes — design-doc-decision-4, design-doc-decision-5, spec-acceptance-criterion-4, spec-acceptance-criterion-32, spec-acceptance-criterion-35 — `create` says MySQL sites aren't supported and saves nothing. An import saves nothing and works. Existing checkpoints list and delete, and a restore is refused with the reason and the site unchanged.
 - existing CLI e2e `apps/cli/commands/tests/import.e2e.test.ts`, extended — design-doc-decision-7, spec-acceptance-criterion-13, spec-acceptance-criterion-14 — `studio import` into a site lists "Before import" holding the site as it was. With `--no-checkpoint` none is saved. A failing save stops the import with the site unchanged.
 - new tests in `apps/cli/commands/tests/pull.test.ts` and `pull-archive.test.ts` — design-doc-decision-7, spec-acceptance-criterion-13, spec-acceptance-criterion-16 — both pulls save "Before pull" under their operation before changing the site, and stop when it fails. They save none on `--dry-run`, with `--no-checkpoint`, or with checkpoints off.
-- new tests in `apps/cli/commands/ai/tests/index.test.ts`, at the `studio code` `runCommand` boundary — design-doc-decision-6, design-doc-decision-7, spec-acceptance-criterion-6, spec-acceptance-criterion-7, spec-acceptance-criterion-8, spec-acceptance-criterion-12, spec-acceptance-criterion-16, spec-acceptance-criterion-32, spec-exclusion-4 — they cover:
+- new tests in `apps/cli/commands/ai/tests/index.test.ts`, at the `studio code` `runCommand` boundary — design-doc-decision-6, design-doc-decision-7, spec-acceptance-criterion-6, spec-acceptance-criterion-7, spec-acceptance-criterion-8, spec-acceptance-criterion-12, spec-acceptance-criterion-13, spec-acceptance-criterion-14, spec-acceptance-criterion-16, spec-acceptance-criterion-32, spec-exclusion-4 — they cover:
   - each prompt saves one checkpoint before the agent runs, with its prompt and the chat's title, and records it on its entry;
-  - steering, answering, and the agent's import and pull through the turn's host save none;
+  - steering and answering save none, and neither does the agent's import or pull into the site the prompt checkpointed or into a site the agent created earlier in that turn;
+  - the agent's import or pull into any other site saves "Before import" or "Before pull", and stops when that save fails. That covers a chat with no local site, the chat's site after its prompt checkpoint failed, and a site the agent created in an earlier turn;
   - a failed save records its reason and the turn runs;
   - the app off with the site on saves, and the site off, a MySQL site, a remote site, or no site save none.
 - new test in `apps/cli/ai/tests/host.test.ts` — design-doc-decision-7, spec-acceptance-criterion-13 — the host `studio mcp` uses saves "Before pull" and "Before import".
@@ -386,6 +399,7 @@ The existing import and pull routes accept `skipCheckpoint`, and `GET /version` 
 - **`backup()` on older Node.** A `studio` CLI run on Node 22.13–22.15 has no `backup()`. Prompts then run with the note, and pulls and imports into existing sites stop until checkpoints are turned off.
 - **Symlinked content.** Checkpoints hold links, not what they point to. A plugin or theme symlinked from another folder, which the docs describe (observed: `docs/user/docs/developer-tools/studio/php-runtimes.md:53`), doesn't get its content back on a restore. Nor does a site pulled with the opt-in Reprint pull, whose `wp-content` links to the pulled copy (observed: `packages/common/lib/sync/reprint-pull.ts:4-11`, `apps/cli/commands/pull.ts:749-751`).
 - **Unguarded saves.** A save during a restore, pull or import captures a mix of states. Two chats' prompts on one site save one after the other.
+- **Hand edits to a site the agent just created.** The agent's pull or import into a site it created earlier in the same turn saves no checkpoint, so edits the user made to that site by hand during the turn are lost with it (spec-requirement-11).
 - **Removing a store in use.** "Delete all" or "Clear all" during a save loses that save. On Windows they fail while a CLI process has the store open, and the error is shown.
 - **Slow saves.** A site's first checkpoint, and every save on a site with gigabytes of uploads, delays the prompt's start by seconds or more (design-doc-decision-1).
 - **A copy under constant writes.** `backup()` restarts when another connection writes, so a site under a steady stream of writes could hold up a save (design-doc-assumption-1).
