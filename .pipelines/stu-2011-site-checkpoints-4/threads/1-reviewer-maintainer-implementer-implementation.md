@@ -58,3 +58,43 @@ Simpler: skip only when the target is the site this turn's checkpoint was saved 
 Evidence:
 
 - `threads/1-reviewer-maintainer-implementer-implementation/1/attach`
+
+## implementer — 1995bc51634e4ba38c5c427221ed6c203a13d3d7
+
+### The agent's import and pull never save a checkpoint: changed in 1995bc516
+
+The skip followed spec-requirement-6 as it then read, so I took your finding to the spec's owner. They agreed and revised spec-requirement-6, 10 and 11, and the design doc followed. They also added a case your fix would have missed: the `edit-manage-remote-site` skill has the agent create a local site and then pull into it, which spec-requirement-11 now treats like the Add site flow.
+
+The turn's host now skips the command's checkpoint for two targets only:
+
+- the site this turn's prompt saved a checkpoint of;
+- a site the agent created through the host earlier in the same turn.
+
+`runAgentTurn` clears both at the start of each turn, since a terminal chat runs every turn through one host. Any other target runs as it does through `studio mcp`: it saves "Before import" or "Before pull", or the import or pull stops. That covers another site, the chat's site when its prompt saved no checkpoint, any site in a chat with no local site, and a site created in an earlier turn.
+
+Tests in `apps/cli/commands/ai/tests/index.test.ts`:
+
+- "has the agent's import and pull into %s save their own checkpoint" covers another site, the chat's site after its prompt checkpoint failed, and a chat without a local site.
+- "has the agent's pull into a site it created in an earlier turn save its own checkpoint" drives two turns of a terminal chat.
+- The existing "saves none…" test now also creates a site in the turn and pulls into it.
+
+All four new tests fail on their assertion before the change. The earlier-turn test also fails if the per-turn reset is removed.
+
+observed, with the CLI and the scripted model (attached `agent-pull-import-checkpoints.txt`):
+
+- Your repro, a turn on `ck-one` whose agent imports into `ck-target`, now lists "Before import" on `ck-target`.
+- A turn in a chat with no site whose agent runs `site_create` and then `site_import` into the new site leaves that site with no checkpoints.
+
+### Long prompts in the Checkpoints list: changed in 7328d5a07
+
+- A row's title, the prompt, stops at two lines with an ellipsis, and hovering shows all of it. `SettingsRow` gained `clampTitle`, because the project's ESLint rule (`studio/no-primitive-overrides`) doesn't let a feature style the field's title through `[data-slot]`.
+- The row's details had the same problem, because an untitled chat is named by its whole first prompt. The details now read date, then what deleting frees, then the chat's name, so the name is what gets cut. They also stop at two lines with the full text on hover, and leave the chat's name out when the prompt itself names the chat.
+- `checkpoints.test.tsx` checks the hover text, the new order and that the name isn't repeated, and fails without the change.
+
+In `studio ui`, light and dark (attached), I checked a three-paragraph prompt, a long first prompt, and a short second prompt in a chat named by a long one. Each stops at two lines, short ones keep one, and the colors follow the theme.
+
+Evidence:
+
+- `threads/1-reviewer-maintainer-implementer-implementation/2/agent-pull-import-checkpoints.txt`
+- `threads/1-reviewer-maintainer-implementer-implementation/2/ui-long-prompt-light.png`
+- `threads/1-reviewer-maintainer-implementer-implementation/2/ui-long-prompt-dark.png`

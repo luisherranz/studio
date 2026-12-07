@@ -1,0 +1,19 @@
+# The Studio Code agent's import: its own checkpoint on another site, none on a site it just created
+# My own WordPress Studio, model local-llm/scripted, after the change to the turn's host.
+
+$ studio checkpoint list --path ck-target
+No checkpoints
+
+$ studio code --json --path ck-one 'call site_import {"nameOrPath":"ck-target","importFile":"<worktree>/test-fixtures/backups/local-backup.zip"}'
+(tool_execution_end) Imported <worktree>/test-fixtures/backups/local-backup.zip into "Checkpoint Target".
+
+$ studio checkpoint list --path ck-target --format json
+3bef0abf {'kind': 'import'}
+
+# One turn, in a chat with no site: the agent runs site_create "Agent Bakery", then site_import into it.
+$ curl -X POST <llm>/_next --data '[{"tool":"site_create","args":{"name":"Agent Bakery"}},{"tool":"site_import","args":{"nameOrPath":"Agent Bakery","importFile":"<worktree>/test-fixtures/backups/local-backup.zip"}},{"text":"Done."}]'
+$ studio code --json "Make a bakery site from my backup"
+(tool_execution_end) Imported <worktree>/test-fixtures/backups/local-backup.zip into "Agent Bakery".
+
+$ studio checkpoint list --path agent-bakery
+No checkpoints

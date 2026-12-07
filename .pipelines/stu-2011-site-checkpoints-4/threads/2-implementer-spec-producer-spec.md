@@ -1,5 +1,5 @@
 ---
-status: open
+status: resolved
 opener: implementer
 recipient: spec-producer
 about: spec
@@ -37,3 +37,9 @@ You're right. intent-constraint-4's reason, "restoring undoes everything the age
 - spec-requirement-10: the surfaces now include the Studio Code agent's pull and import tools, apart from what spec-requirement-6 exempts. So that checkpoint is "Before pull" or "Before import", and the pull or import stops when it can't be saved.
 - spec-requirement-11: this is new, and your plan as written would miss it. The `edit-manage-remote-site` skill tells the agent to "create a local site with `site_create`, then `site_pull` the WordPress.com site into it" (`packages/agent/node/skills/edit-manage-remote-site/SKILL.md:9`). That is the agent's version of the Add site flow. So no checkpoint is saved for the pull or import into a site the agent created earlier in the same turn. Otherwise each local copy would get a "Before pull" of a blank site.
 - spec-acceptance-criterion-8, 13 and 14 now match. Under "Considered and not required", I removed the line keeping this case out, and added the reading I didn't take as one line.
+
+## implementer — 1995bc51634e4ba38c5c427221ed6c203a13d3d7
+
+### Finding 1: resolved
+
+spec-requirement-6, 10 and 11 now say what the finding asked, and spec-requirement-11 also covers the case I had missed: a site the agent creates and then pulls into within one turn. The turn's host follows them in 1995bc516.

@@ -8,7 +8,7 @@ status: done
 
 - Checkpoint store `apps/cli/lib/checkpoints.ts`: one SQLite file per site at `<config>/checkpoints/<siteId>/checkpoints.sqlite`, saves storing only what changed, exact restore, delete, cleanup by age and the 5 GB cap, with its tests (758803578).
 - `studio checkpoint create|list|restore|delete|prune`, top level and under the hidden `site` group, and the `restore` site operation kind (7f84ba760).
-- "Before pull" and "Before import" in `import`, `pull` and `pull-archive`, with a hidden `--no-checkpoint`; the turn's host skips them, `studio mcp`'s host doesn't (cfe2e06c5).
+- "Before pull" and "Before import" in `import`, `pull` and `pull-archive`, with a hidden `--no-checkpoint`; the turn's host skips them, `studio mcp`'s host doesn't (cfe2e06c5). The turn's host skips them only for the site its prompt checkpointed and for a site its agent created in that turn (1995bc516).
 - A checkpoint per Studio Code prompt in `runAgentTurn`, recorded on `studio.user_prompt` as `checkpoint` or `checkpointError` (5bc4bd33c).
 - `@studio/common/sites/checkpoints.ts`: the CLI-backed functions, and removing and measuring checkpoint folders; `site delete` removes the site's store (df4cf5dd4).
 - The app and site checkpoint settings, read and written through `user-preferences.ts` and `sites/metadata.ts` (5d51ecc06).
@@ -23,7 +23,7 @@ status: done
 
 ## Remaining
 
-- The agent's import or pull into a site other than the one its turn saved a checkpoint for saves no "Before import" or "Before pull", as spec-requirement-6 says. A review holds the change for it. Whether the spec changes is with the spec's owner. If it does, the turn's host skips the command's checkpoint only for the site whose prompt checkpoint the turn saved, with a test of an agent's import into another site.
+- None.
 
 ## Decisions
 
@@ -36,7 +36,8 @@ status: done
 - Settings: `preferences.checkpointsEnabled`, `preferences.checkpointRetention` as `'7' | '30' | '90' | 'forever'` (`CHECKPOINT_RETENTIONS`), `preferences.checkpointCapNotice { siteName, shown }`, and the optional site field `checkpointsEnabled` (also in `siteDetailsSchema`). All are optional fields, so `CONFIG_VERSION` is unchanged.
 - `SAVE_CHECKPOINT` joined the Site, Pull and Sync logger actions, and `CANCELLABLE_PULL_ACTIONS`: cancelling during the save leaves the site untouched.
 - The existing pull, pull-archive and import unit suites replace `cli/lib/checkpoints` with a double, because their sites aren't real folders; the store has its own tests, and the CLI e2e tests run the real one.
-- The turn's host overrides `sites.import` and `sync.pull` with `importIntoSite` and `pullIntoSite( …, { skipCheckpoint: true } )` from `apps/cli/ai/host.ts`; `cliAgentHost` (`studio mcp`) passes `skipCheckpoint: false`.
+- The turn's host overrides `sites.create`, `sites.import` and `sync.pull`. It notes, for the current turn, the id of the site the prompt's checkpoint holds and the folder of each site it creates, and `runAgentTurn` clears both as each turn starts, because a terminal chat runs every turn through one host. Its import and pull pass `skipCheckpoint` only for those sites to `importIntoSite` and `pullIntoSite` in `apps/cli/ai/host.ts`; `cliAgentHost` (`studio mcp`) always passes `skipCheckpoint: false`.
+- The turn tests check the option the agent's import and pull pass, as the host tests do, with the commands replaced by doubles. That the commands save the checkpoint and stop when it fails is proven by the import and pull tests and the import e2e test.
 - `ConnectorCapabilities.checkpoints` is optional: `ipc` sets it, `local` reads it from `/version`'s `capabilities.checkpoints`, and the in-memory connector sets it. Settings sections that need it carry `SectionCapabilities.checkpoints`.
 - Signed out, Usage keeps today's sign-in notice and disabled AI and limit meters, and adds the Checkpoints group, which works; the design's "everything else there still needs a sign-in" is met by leaving the rest disabled.
 - The storage-limit notice is the `useCheckpointCapNotice` hook in `data/queries/use-checkpoints.ts`, mounted once in `app-providers.tsx`.
@@ -61,7 +62,7 @@ Store growth and deletion (design-doc-decision-1's assumption): observed: `apps/
 
 ## Checks
 
-- observed: a `studio code --json --path ck-one` turn whose agent ran `site_import` into the existing site `ck-target` saved the prompt's checkpoint for `ck-one` and none for `ck-target`, which the import overwrote.
+- observed: before 1995bc516, a `studio code --json --path ck-one` turn whose agent ran `site_import` into the existing site `ck-target` saved the prompt's checkpoint for `ck-one` and none for `ck-target`, which the import overwrote. After it, the same turn lists "Before import" on `ck-target`, and a turn in a chat with no site whose agent created "Agent Bakery" and imported into it leaves that site with no checkpoints (`3-implementation/notes/agent-pull-import-checkpoints.txt`).
 - Light and dark, in `studio ui`: the Checkpoints list with a three-paragraph prompt, a long first prompt, and a short second prompt in a chat named by a long one. Titles and details stop at two lines with an ellipsis, short ones keep one, and colors follow the theme in both (`ui-long-prompt-light.png`, `ui-long-prompt-dark.png`).
 
 - Light and dark, in `studio ui` (`node .pipelines/bin/env.mjs ui up`), emulating `prefers-color-scheme`, with real data from a scripted Studio Code turn:
@@ -71,8 +72,8 @@ Store growth and deletion (design-doc-decision-1's assumption): observed: `apps/
   - Usage signed out with the Checkpoints group (`ui-usage-signed-out-light.png`, `ui-usage-signed-out-dark.png`);
   - the site menu's Save checkpoint… item (`ui-site-menu-light.png`, `ui-site-menu-dark.png`) and the save dialog (`ui-save-dialog-light.png`, `ui-save-dialog-dark.png`).
   - Every control used theme colors in both schemes; saving from the dialog listed "From the menu" in `studio checkpoint list`, and the restore from the message ran end to end.
-- Desktop e2e in the container: `checkpoints.test.ts`, and `chat`, `import`, `import-export`, `sites` and `app-settings`, all passing; after the review fixes, `checkpoints`, `sites` and `import` again (9 tests passing); after the Checkpoints list change, `checkpoints`, `sites` and `app-settings` (10 tests passing). The container is Linux, so macOS-only behavior is untested; the change touches none.
-- CLI e2e: `checkpoint`, `import`, `site-management`, `start-stop` and `sync-interactive`, 25 tests passing after the last code change (`3-implementation/notes/cli-e2e-output.txt`).
+- Desktop e2e in the container: `checkpoints.test.ts`, and `chat`, `import`, `import-export`, `sites` and `app-settings`, all passing; after the review fixes, `checkpoints`, `sites` and `import` again (9 tests passing); after the Checkpoints list change, `checkpoints`, `sites` and `app-settings` (10 tests passing); after the turn host's change, `chat` and `checkpoints` (4 tests passing). The container is Linux, so macOS-only behavior is untested; the change touches none.
+- CLI e2e: `checkpoint`, `import`, `site-management`, `start-stop` and `sync-interactive`, 25 tests passing after the last change to the commands (`3-implementation/notes/cli-e2e-output.txt`). No CLI e2e file runs a Studio Code turn, so the turn host's change is checked by its unit tests and the CLI runs recorded above.
 - Unit: 233 files, 3147 tests passing, covering every test file the change adds or modifies and the tests of the modules it changes; after the review fixes, the suites they touch again (common checkpoints, `apps/local` routes, site delete, the checkpoint commands and store, import, pull, `apps/ui` checkpoints, settings and data).
 - With the CLI: deleting a site removes its checkpoints folder, with no warning.
 - `npm run typecheck`, `npm run knip`, oxlint, Prettier and ESLint on the changed files: clean.
