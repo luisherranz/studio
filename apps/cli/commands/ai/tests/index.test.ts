@@ -771,7 +771,14 @@ describe( 'AI runCommand — session hold', () => {
 
 describe( 'AI runCommand — prompt checkpoints', () => {
 	let root: string;
-	let site: { id: string; name: string; path: string; port: number; phpVersion: string };
+	let site: {
+		id: string;
+		name: string;
+		path: string;
+		port: number;
+		phpVersion: string;
+		checkpointsEnabled?: boolean;
+	};
 	let entries: unknown[];
 	let stdoutSpy: ReturnType< typeof vi.spyOn >;
 
@@ -940,14 +947,19 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 	it.each( [
 		[
 			'saves one for a site set to On while the app is off',
-			() => ( site.checkpointsEnabled = true ),
+			(): void => void ( site.checkpointsEnabled = true ),
 			false,
 			1,
 		],
-		[ 'saves none for a site set to Off', () => ( site.checkpointsEnabled = false ), true, 0 ],
+		[
+			'saves none for a site set to Off',
+			(): void => void ( site.checkpointsEnabled = false ),
+			true,
+			0,
+		],
 		[
 			'saves none for a MySQL site',
-			() => fs.writeFileSync( path.join( site.path, 'wp-config.php' ), '<?php' ),
+			(): void => fs.writeFileSync( path.join( site.path, 'wp-config.php' ), '<?php' ),
 			true,
 			0,
 		],
