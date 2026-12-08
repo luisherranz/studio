@@ -339,12 +339,13 @@ async function addCheckpoint(
 		const held = previous === undefined ? new Map() : versionsHeldBy( db, previous );
 
 		const unchanged =
+			previous !== undefined &&
 			entries.length === held.size &&
 			entries.every( ( entry, index ) => {
 				const version = held.get( entry.path );
 				return version !== undefined && isSameVersion( entry, hashes[ index ], version );
 			} );
-		if ( previous !== undefined && unchanged ) {
+		if ( unchanged ) {
 			db.prepare(
 				'UPDATE checkpoints SET served_at = ?, origin = COALESCE( ?, origin ) WHERE seq = ?'
 			).run(
