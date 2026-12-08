@@ -1,0 +1,237 @@
+[e2e] sync: 37 files changed
+[e2e] package: done in 48 s
+[e2e] browsers: done in 0 s
+pipeline-test.sql: already downloaded and verified — skipping.
+coolbeans-jetpack-backup-2026-07.tar.gz: already downloaded and verified — skipping.
+
+Running 29 tests using 2 workers
+
+Closing app...
+  ✓   2 apps/studio/e2e/app-settings.test.ts:32:6 › Studio settings › sizes the settings search field and its inset clear button (6.4s)
+Closing app...
+App closed successfully
+Closing app...
+App closed successfully
+App closed successfully
+  ✓   1 apps/studio/e2e/app.test.ts:19:6 › Electron app › first launch welcomes, then opens Add site (10.0s)
+Closing app...
+App closed successfully
+  ✓   3 apps/studio/e2e/app-settings.test.ts:51:6 › Studio settings › applies the color scheme and instructions, and keeps them across a restart (5.3s)
+Closing app...
+App closed successfully
+  ✓   4 apps/studio/e2e/blueprints.test.ts:29:6 › Blueprints › create site with a Blueprint that installs and activates a theme (9.0s)
+Closing app...
+App closed successfully
+  ✓   6 apps/studio/e2e/checkpoints.test.ts:26:6 › Checkpoints › restores the site’s files and content to a checkpoint saved from the site menu (7.7s)
+Closing app...
+App closed successfully
+  ✓   7 apps/studio/e2e/import-export.test.ts:25:6 › Import / Export › reports a failed import of an invalid SQL file (3.2s)
+Main process logs for failed test: attaches uploaded files to the draft
+
+Would have bumped stat: studio-app-launch-first=linux
+Would have bumped stat: studio-app-launch-total=linux
+Would have bumped stat: studio-app-launch-uniques=linux
+Would have bumped stat: studio-app-launch-uniqs-mon=linux
+Setting Sentry user ID: 8a658e0d-a91c-40ae-b97e-709cd14c4752
+Would have recorded Tracks event: studio_app_launch {
+  platform: 'linux',
+  arch: 'arm64',
+  app_version: '2.5.0',
+  is_a11n: false,
+  channel: 'studio-ui',
+  ui_version: 'v2',
+  is_first_launch: true,
+  is_test: true
+}
+[1782:1208/111935.541967:ERROR:dbus/bus.cc:406] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+Would have recorded Tracks event: studio_blank_site_selected {
+  platform: 'linux',
+  arch: 'arm64',
+  app_version: '2.5.0',
+  is_a11n: false,
+  channel: 'studio-ui',
+  ui_version: 'v2',
+  placement: 'add_site_blueprint_gallery',
+  is_test: true
+}
+Would have bumped stat: studio-app-site-create=no-blueprint
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Validating site configuration…
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Creating site directory…
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Copying bundled WordPress…
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Setting up SQLite integration…
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Assigning port…
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Saving site…
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Starting process daemon…
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Starting WordPress server…
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Checking PHP 8.4 binary…
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Starting WordPress server…
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Would have bumped stat: studio-cli-runtime-day=native-all-files
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Would have recorded Tracks event: studio_site_start {
+  platform: 'linux',
+  arch: 'arm64',
+  app_version: '2.5.0',
+  is_a11n: false,
+  command: 'create',
+  success: true,
+  cpu_count: 18,
+  memory_gb: 29,
+  file_access: 'all-files',
+  time_ms: 1903,
+  daemon_ms: 52,
+  wp_config_ms: 56,
+  wordpress_install_ms: 1292,
+  php_workers_ms: 473,
+  running_site_count: 1,
+  channel: 'studio-ui',
+  ui_version: 'v2',
+  is_test: true
+}
+[CLI - 430ebf15-8c81-4c7a-ac17-707aa3e82288] Would have recorded Tracks event: studio_site_created {
+  platform: 'linux',
+  arch: 'arm64',
+  app_version: '2.5.0',
+  is_a11n: false,
+  flow_type: 'new',
+  php_version: '8.4',
+  wp_version: '7.1.5',
+  custom_domain: false,
+  ssl_enabled: false,
+  time_ms: 2541,
+  site_id: '8940d096-6e1f-4314-9e6a-fbf720e0638f',
+  channel: 'studio-ui',
+  ui_version: 'v2',
+  is_test: true
+}
+Error occurred in handler for 'GUEST_VIEW_MANAGER_CALL': [Error: UnknownVizError]
+Closing app...
+App closed successfully
+  ✘   5 apps/studio/e2e/chat.test.ts:65:6 › Chat › attaches uploaded files to the draft (31.7s)
+  -   9 apps/studio/e2e/chat.test.ts:93:6 › Chat › starts a stopped site on send when auto-start is on, and keeps the preference
+  -  10 apps/studio/e2e/chat.test.ts:128:6 › Chat › sends an annotation picked on the preview with its image
+Closing app...
+  ✓  11 apps/studio/e2e/import-formats.test.ts:93:6 › Import backup formats › imports a new site from a backup file (10.2s)
+App closed successfully
+  ✓   8 apps/studio/e2e/import-export.test.ts:62:6 › Export / Import round trip › exports a site and imports the export as a new site (13.9s)
+Closing app...
+App closed successfully
+  ✓  12 apps/studio/e2e/import-formats.test.ts:101:6 › Import backup formats › imports a backup file into an existing site (9.7s)
+  ✓  14 apps/studio/e2e/ipc-bridge.test.ts:27:6 › IPC bridge › exposes ipcApi and ipcListener on the renderer via contextBridge (400ms)
+  ✓  15 apps/studio/e2e/ipc-bridge.test.ts:49:6 › IPC bridge › invoke handler round-trips a primitive (isFullscreen) (19ms)
+Closing app...
+App closed successfully
+  ✓  16 apps/studio/e2e/ipc-bridge.test.ts:57:6 › IPC bridge › invoke handler round-trips a structured object with real main data (getAppGlobals) (20ms)
+Closing app...
+App closed successfully
+  ✓  17 apps/studio/e2e/localization.test.ts:40:6 › Localization › applies a language, right-to-left included, and keeps it across a restart (6.2s)
+Closing app...
+App closed successfully
+  ✓  13 apps/studio/e2e/import.test.ts:48:6 › Import › import site from Jetpack backup (31.4s)
+  ✓  19 apps/studio/e2e/publish.test.ts:43:6 › Publish › aligns the site icon and label in the header and sidebar (1.7s)
+  ✓  20 apps/studio/e2e/publish.test.ts:64:6 › Publish › copies a preview link and opens its checkout (1.3s)
+Closing app...
+App closed successfully
+  ✓  18 apps/studio/e2e/localization.test.ts:54:6 › Localization › created site language matches Studio language (9.7s)
+Closing app...
+App closed successfully
+  ✓  21 apps/studio/e2e/publish.test.ts:157:6 › Publish › connects a WordPress.com site, then publishes and pulls through the main process (6.1s)
+Closing app...
+App closed successfully
+Closing app...
+Closing app...
+App closed successfully
+App closed successfully
+Closing app...
+Closing app...
+App closed successfully
+  ✓  23 apps/studio/e2e/upgrade.test.ts:27:5 › starts the sites the previous version left running again after an update (13.1s)
+App closed successfully
+  ✓  22 apps/studio/e2e/sites.test.ts:82:6 › Sites › creates a site, previews it, and keeps it across relaunches (22.1s)
+Closing app...
+App closed successfully
+  ✓  24 apps/studio/e2e/sites.test.ts:163:2 › Sites › delete site but keep directory on disk (9.6s)
+Closing app...
+App closed successfully
+  ✓  25 apps/studio/e2e/sites.test.ts:171:2 › Sites › delete site and remove directory from disk (10.1s)
+Closing app...
+App closed successfully
+Closing app...
+App closed successfully
+  ✓  26 apps/studio/e2e/sites.test.ts:181:6 › Sites › adds a site from an existing WordPress directory and keeps its MySQL wp-config.php (15.1s)
+Closing app...
+App closed successfully
+  ✓  27 apps/studio/e2e/sites.test.ts:214:6 › Sites › duplicating from the sidebar copies all files and the thumbnail (11.1s)
+  ✓  28 apps/studio/e2e/sites.test.ts:254:6 › Site settings › saves a rename and the debug log back to back, and manages the agent instructions file (4.2s)
+Closing app...
+App closed successfully
+  ✓  29 apps/studio/e2e/sites.test.ts:294:6 › Site settings › change PHP version (4.3s)
+
+
+  1) apps/studio/e2e/chat.test.ts:65:6 › Chat › attaches uploaded files to the draft ───────────────
+
+    TimeoutError: locator.click: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Remove attachment' })
+        - locator resolved to <button tabindex="0" type="button" data-shape="round" id="base-ui-_r_7t_" data-variant="ghost" aria-disabled="false" data-color-scheme="light" data-icon-button="compact" data-slot="attachment-remove" aria-label="Remove attachment" data-dismiss-variant="floating" data-base-ui-tooltip-trigger="" class="_button_vlpro_2 _buttonBase_1aah3_2 _control_1dkjr_24 _remove_1o3af_2 _dismissIcon_qhgy0_5">…</button>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is not stable
+        - retrying click action
+        - waiting 20ms
+        2 × waiting for element to be visible, enabled and stable
+          - element is not stable
+        - retrying click action
+          - waiting 100ms
+        - waiting for element to be visible, enabled and stable
+        - element is not stable
+      56 × retrying click action
+           - waiting 500ms
+           - waiting for element to be visible, enabled and stable
+           - element is visible, enabled and stable
+           - scrolling into view if needed
+           - done scrolling
+           - <img alt="" class="_attachmentThumb_1p4ff_32 _attachmentThumbnailImage_qhgy0_109" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j5z0AAAAASUVORK5CYII="/> from <button tabindex="0" type="button" id="base-ui-_r_7r_" data-variant="ghost" aria-expanded="false" aria-haspopup="dialog" data-base-ui-click-trigger="" data-slot="attachment-trigger" aria-label="Preview reference.png" class="_button_vlpro_2 _buttonBase_1aah3_2 _control_1dkjr_24 _trigger_mpxyz_37 _imageTrigger_1p4ff_24">…</button> subtree intercepts pointer events
+      - retrying click action
+        - waiting 500ms
+
+
+      85 | 		await expect( remove ).toHaveCount( 1 );
+      86 | 		await session.mainWindow.getByRole( 'listitem', { name: /^reference\.png,/ } ).hover();
+    > 87 | 		await remove.click();
+         | 		             ^
+      88 | 		await expect( remove ).toHaveCount( 0 );
+      89 | 		await expect( composer() ).toHaveText( 'Use these references' );
+      90 | 		await composer().fill( '' );
+        at /work/apps/studio/e2e/chat.test.ts:87:16
+
+    attachment #1: app-trace (application/zip) ─────────────────────────────────────────────────────
+    test-results/chat-Chat-attaches-uploaded-files-to-the-draft/attachments/app-trace-c6a5952cfde7ad6ff97ebe2fc86f5b0543c7a962.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: main-process.log (text/plain) ───────────────────────────────────────────────────
+    Main process logs for failed test: attaches uploaded files to the draft
+    
+    Would have bumped stat: studio-app-launch-first=linux
+    Would have bumped stat: studio-app-launch-total=linux
+    Would have bumped stat: studio-app-launch-uniques=linux
+    Would have bumped stat: studio-app-launch-uniqs-mon=linux
+    Setti...
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/chat-Chat-attaches-uploaded-files-to-the-draft/error-context.md
+
+    Error Context: test-results/chat-Chat-attaches-uploaded-files-to-the-draft/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/chat-Chat-attaches-uploaded-files-to-the-draft/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/chat-Chat-attaches-uploaded-files-to-the-draft/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    apps/studio/e2e/chat.test.ts:65:6 › Chat › attaches uploaded files to the draft ────────────────
+  2 did not run
+  26 passed (3.4m)
+[env] The e2e run failed. Its results, traces, daemon logs, and setup logs: <worktree>/test-results
+exit 1

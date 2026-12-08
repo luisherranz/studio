@@ -1,0 +1,24 @@
+=== run 1
+  ✓  2 apps/studio/e2e/import-export.test.ts:25:6 › Import / Export › reports a failed import of an invalid SQL file (3.4s)
+  ✓  1 apps/studio/e2e/import-formats.test.ts:93:6 › Import backup formats › imports a new site from a backup file (12.5s)
+  ✓  4 apps/studio/e2e/import-formats.test.ts:101:6 › Import backup formats › imports a backup file into an existing site (8.6s)
+  ✓  3 apps/studio/e2e/import-export.test.ts:62:6 › Export / Import round trip › exports a site and imports the export as a new site (14.1s)
+  ✓  5 apps/studio/e2e/import.test.ts:48:6 › Import › import site from Jetpack backup (29.5s)
+  5 passed (1.1m)
+[env] The e2e run passed. Its results, traces, daemon logs, and setup logs: <worktree>/test-results
+=== run 2
+  ✓  1 apps/studio/e2e/import-export.test.ts:25:6 › Import / Export › reports a failed import of an invalid SQL file (3.4s)
+  ✓  2 apps/studio/e2e/import-formats.test.ts:93:6 › Import backup formats › imports a new site from a backup file (12.3s)
+  ✓  4 apps/studio/e2e/import-formats.test.ts:101:6 › Import backup formats › imports a backup file into an existing site (8.7s)
+  ✓  3 apps/studio/e2e/import-export.test.ts:62:6 › Export / Import round trip › exports a site and imports the export as a new site (13.7s)
+  ✓  5 apps/studio/e2e/import.test.ts:48:6 › Import › import site from Jetpack backup (29.2s)
+  5 passed (1.1m)
+[env] The e2e run passed. Its results, traces, daemon logs, and setup logs: <worktree>/test-results
+=== run 3
+  ✓  1 apps/studio/e2e/import-export.test.ts:25:6 › Import / Export › reports a failed import of an invalid SQL file (3.7s)
+  ✓  2 apps/studio/e2e/import-formats.test.ts:93:6 › Import backup formats › imports a new site from a backup file (12.4s)
+  ✓  4 apps/studio/e2e/import-formats.test.ts:101:6 › Import backup formats › imports a backup file into an existing site (9.0s)
+  ✓  3 apps/studio/e2e/import-export.test.ts:62:6 › Export / Import round trip › exports a site and imports the export as a new site (13.9s)
+  ✓  5 apps/studio/e2e/import.test.ts:48:6 › Import › import site from Jetpack backup (29.4s)
+  5 passed (1.1m)
+[env] The e2e run passed. Its results, traces, daemon logs, and setup logs: <worktree>/test-results

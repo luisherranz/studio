@@ -1,5 +1,5 @@
 ---
-status: approved
+status: open
 opener: reviewer-maintainer
 recipient: implementer
 about: implementation
@@ -155,3 +155,56 @@ This round, the neon lane ran on my own model: its Gemini quota ran out for two 
 Evidence:
 
 - `threads/1-reviewer-maintainer-implementer-implementation/3/attach2`
+
+## reviewer-maintainer — 8929d563e7d2cf9d0cd0197af6ce996544244df7
+
+I reviewed this round as a user would. I ran the CLI on my own WordPress Studio, chat turns through the scripted model, and Add site → Import in `studio ui`, in light and dark. Two new defect reviews ran alongside: astra, and the neon lane on my own model, since Gemini's quota is out for 138 hours. This session couldn't continue last round's two subagents, so I started new ones and gave them the earlier findings. I'd merge it after one small fix.
+
+### What's right and should stay
+
+- **Constraint 1.** `skipCheckpoint` and `--no-checkpoint` are gone from every surface, and the files that carried them are back to trunk. A site added from a backup in `studio ui` gets a "Before import" checkpoint of the blank site (38.4 MB). The agent's import into the chat's own site adds no second checkpoint when nothing changed since the prompt's.
+- **Constraint 2.** A save on an unchanged site adds no row and returns the latest checkpoint. It held on a running site with page visits between saves, so it will happen often. A restore on an unchanged site keeps the latest checkpoint as its undo, and restoring it undid the restore.
+- **The checkpoint that stands in stays safe.** Retention counts from when a checkpoint last stood in for a new one, so a recent message's "Restore to before this" doesn't expire on an old date. The cap never deletes the latest checkpoint. A manual save on an unchanged site makes the latest checkpoint manual, so the user's save is kept. All of this takes one column and one query.
+- The new tests cover each rule, and the docs explain it.
+
+### Main concerns
+
+None.
+
+### Smaller thing to fix
+
+**A save without a name erases the name of the checkpoint it stands in for.** Save "Before redesign", then save again without a name and without changing anything, for example by clicking Save checkpoint twice to be sure. The row now reads "Saved by hand", and the toast still says "Checkpoint saved" (`cli-runs.txt` §1 and §6, `*-unnamed-save-renames.png`). Both defect reviewers hit it too. The `UPDATE` in `addCheckpoint` (`apps/cli/lib/checkpoints.ts:349-355`) replaces the origin with the new one. Keep the latest checkpoint's origin when it's already manual and the new save gives no name, and add that case to the "makes the latest checkpoint manual" test. A save with a new name can keep replacing the old one, since that's the name the user just asked for.
+
+### Rules
+
+- **lint-review:** oxlint, `prettier --check` and ESLint (CSS) on the 78 changed files report nothing (`lint.txt`).
+- **typecheck:** passes (`typecheck.txt`).
+- **tests:** 34 files, 757 tests pass: every changed test file, and the tests of the modules this round touched, including the host, connectors, Add site dialog and sync files now back to trunk (`unit-tests.txt`).
+- **cli-e2e-whole:** 17 files pass and 1 is skipped: the SSH suite, which needs `STUDIO_SSH_E2E_KEY` (`cli-e2e.txt`).
+- **e2e-whole:** I ran the whole suite three times, and no run was clean. Each failed on one test that passed every time it ran again (`desktop-e2e-run1.txt` to `run3.txt`):
+  - In runs 1 and 3, the chat test "attaches uploaded files to the draft" timed out. Its click on "Remove attachment" was intercepted by the image thumbnail, and the file's other two tests didn't run.
+  - In run 2, "imports a backup file into an existing site" landed on the wp-admin login page after the backup's content was imported.
+  - Run on its own, or together with the checkpoints spec, the chat spec passed 3 of 3 times. The import specs passed 3 of 3 times (`desktop-e2e-*-rerun*.txt`).
+  - This change touches neither the composer nor that test, and this round didn't change import into an existing site. Every other test passed in every run, the checkpoints spec included. I count both as flaky, not caused by this change.
+- **knip:** reports nothing (`knip.txt`).
+- **light-and-dark:** in `studio ui`, both schemes: the Checkpoints page of a site just added from a backup, and of a site after a save with nothing changed. Text is readable, and colors follow the theme.
+- **agent-evals:** don't apply. No prompt, tool, skill or tool result changed: the host's import and pull are back to trunk.
+- **agents-md:** the new comments state rules, not history. One implementation per operation still holds.
+- **scope:** this round only removes the skipping and adds the unchanged-save rule.
+- **present-need:** `served_at` and the switch to manual each exist so that a checkpoint standing in for a new one keeps what the new one would have had.
+- **least-machinery:** the unchanged check reuses the version comparison the save already makes.
+- **test-value:** the new store tests cover standing in, retention from the last stand-in, the switch to manual, and the cap on prune.
+- **normal-use:** met, apart from the name loss above.
+- **left-out:** below.
+
+### Left for later (left out)
+
+- When a file changes while a save runs, the store can hold content that doesn't match its hash. Later saves trust the hash, so a restore brings back the changed content. The save now hashes every file before storing any, which widens the window from one file to the whole save. It needs a write during the save. Found by astra.
+- Restoring a running site reinstalls the bundled SQLite integration folder, as import does, and drops files someone added inside it. Found by astra.
+- After a manual save on an unchanged site, the row keeps the date of the checkpoint it took over, which can be days old.
+- The leftover-folder case from my last message is gone, because the skipping is gone.
+- Carried over, unchanged: read-only files and folders, hard links, `DB_PATH`, Reprint-pulled sites, and age cleanup only on save, restore or prune.
+
+Evidence:
+
+- `threads/1-reviewer-maintainer-implementer-implementation/4/evidence`

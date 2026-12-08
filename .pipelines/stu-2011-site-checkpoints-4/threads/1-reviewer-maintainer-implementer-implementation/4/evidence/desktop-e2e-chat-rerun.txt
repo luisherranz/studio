@@ -1,0 +1,19 @@
+[e2e] sync: 0 files changed
+[e2e] package: current
+[e2e] browsers: done in 0 s
+pipeline-test.sql: already downloaded and verified — skipping.
+coolbeans-jetpack-backup-2026-07.tar.gz: already downloaded and verified — skipping.
+
+Running 3 tests using 1 worker
+
+  ✓  1 apps/studio/e2e/chat.test.ts:65:6 › Chat › attaches uploaded files to the draft (2.0s)
+Closing app...
+App closed successfully
+  ✓  2 apps/studio/e2e/chat.test.ts:93:6 › Chat › starts a stopped site on send when auto-start is on, and keeps the preference (6.8s)
+Closing app...
+App closed successfully
+  ✓  3 apps/studio/e2e/chat.test.ts:128:6 › Chat › sends an annotation picked on the preview with its image (1.0s)
+
+  3 passed (19.2s)
+[env] The e2e run passed. Its results, traces, daemon logs, and setup logs: <worktree>/test-results
+exit 0

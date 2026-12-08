@@ -1,0 +1,29 @@
+files: apps/cli/commands/ai/tests/index.test.ts apps/cli/ai/tests/host.test.ts apps/cli/commands/checkpoint/tests/confirm.test.ts apps/cli/commands/site/tests/delete.test.ts apps/cli/commands/tests/import.test.ts apps/cli/commands/tests/pull-archive.test.ts apps/cli/commands/tests/pull.test.ts apps/cli/lib/tests/checkpoints.test.ts apps/cli/lib/tests/wordpress-server-manager.test.ts apps/local/src/tests/checkpoint-routes.test.ts apps/local/src/tests/user-preferences.test.ts apps/studio/src/modules/sync/lib/tests/ipc-handlers.test.ts apps/ui/src/data/core/connectors/import-contracts.test.ts apps/ui/src/data/core/connectors/ipc/index.test.ts apps/ui/src/data/core/connectors/ipc/preferences.test.ts apps/ui/src/data/core/connectors/local/contracts.test.ts apps/ui/src/data/core/connectors/local/index.test.ts apps/ui/src/data/queries/use-sync-site.test.tsx apps/ui/src/features/checkpoints/checkpoints.test.tsx apps/ui/src/features/commands/command-palette/command-palette.test.tsx apps/ui/src/features/settings/settings-dialog/app-settings-dialog.test.tsx apps/ui/src/features/settings/settings-dialog/settings-dialog.test.tsx apps/ui/src/features/settings/settings-view/usage-panel.test.tsx apps/ui/src/features/chats/session-view/conversation/transcript-items.test.ts apps/ui/src/features/sites/add-site-dialog/create-panel.test.tsx apps/ui/src/features/sites/add-site-dialog/create-site-dialog.test.tsx apps/ui/src/features/sites/add-site-dialog/import-panel.test.tsx apps/ui/src/features/sites/add-site-dialog/connect-site.test.ts apps/ui/src/features/sites/add-site-dialog/connect-panel.test.tsx packages/common/lib/tests/user-preferences.test.ts packages/common/lib/config/tests/store.test.ts packages/common/sites/checkpoints.test.ts packages/common/sites/metadata.test.ts packages/common/sites/sync.test.ts
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (apps/studio/vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./design-inspector-plugin" without a file extension (apps/ui/vitest.config.ts:1:39). Add the file extension
+  - import "./skill-descriptions-plugin" without a file extension (apps/ui/vitest.config.ts:2:41). Add the file extension
+  - import "../../packages/agent/protocol/inspector/page-script" without a file extension (apps/ui/design-inspector-plugin.ts:1:41). Add the file extension
+  - import "../../packages/agent/protocol/slash-commands" without a file extension (apps/ui/skill-descriptions-plugin.ts:2:36). Add the file extension
+  - import "../../packages/common/lib/user-skills" without a file extension (apps/ui/skill-descriptions-plugin.ts:3:34). Add the file extension
+  - import "./drawing" without a file extension (packages/agent/protocol/inspector/page-script.ts:20:39). Add the file extension
+  - import "./selection" without a file extension (packages/agent/protocol/inspector/page-script.ts:27:8). Add the file extension
+  - import "./shortcuts" without a file extension (packages/agent/protocol/inspector/page-script.ts:28:64). Add the file extension
+  - import "./is-errno-exception" without a file extension (packages/common/lib/user-skills.ts:5:34). Add the file extension
+  - import "./skill-draft" without a file extension (packages/common/lib/user-skills.ts:15:8). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 <worktree>
+
+(node:98901) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGTERM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:98901) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGINT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+
+ Test Files  34 passed (34)
+      Tests  757 passed (757)
+   Start at  12:17:54
+   Duration  23.71s (tests 69%, import 12%, transform 10%, environment 7%, setup 1%)
+
+exit 0

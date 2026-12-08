@@ -1,0 +1,44 @@
+# My own WordPress Studio, CLI from this worktree (`node .pipelines/bin/env.mjs studio --agent …reviewer-maintainer -- <args>`), new sites.
+
+## 1. A second save with nothing changed adds nothing, but replaces the name
+$ studio site create --path r4-a --name "R4 A" --skip-browser --no-start
+$ studio checkpoint create --path r4-a --name "Before redesign"
+Checkpoint d9fce9b5 saved
+$ studio checkpoint create --path r4-a          # nothing changed, no name
+Checkpoint d9fce9b5 saved
+$ studio checkpoint list --path r4-a
+│ d9fce9b5 │ 2026-12-08 12:18  │ Saved by hand          │ 38.4 MB           │   <- "Before redesign" is gone
+$ studio checkpoint create --path r4-a --name "Second name"
+Checkpoint d9fce9b5 saved
+│ d9fce9b5 │ 2026-12-08 12:18  │ Second name            │ 38.4 MB           │
+
+## 2. Restore on a site unchanged since its latest checkpoint, then undo it
+$ studio wp --path r4-a option update blogname "Changed name"
+$ studio checkpoint create --path r4-a --name "After rename"       -> a864e267 (frees 15.6 kB)
+$ studio checkpoint restore d9fce9b5 --path r4-a                   -> restored; list unchanged (a864e267, d9fce9b5); blogname "R4 A"
+$ studio checkpoint restore a864e267 --path r4-a                   -> adds "Before restore" caf107d0; blogname "Changed name"
+
+## 3. A running site with page visits between saves stays "unchanged"
+$ studio site start --path r4-a ; curl the home page
+$ studio checkpoint create --path r4-a   -> 31695e68
+  (5 s, no visit)  checkpoint create     -> 31695e68
+  (visit)          checkpoint create     -> 31695e68
+  (visit)          checkpoint create     -> 31695e68
+
+## 4. Chat turns (scripted model, local-llm/scripted)
+$ studio code --path r4-a --json "Make the header blue"
+  checkpoint count stays 4; the message's session entry: "checkpoint":{"siteId":"d23dbdda-…","id":"31695e68"}
+$ studio code --path r4-a --json 'call site_import {"nameOrPath":"R4 A","importFile":"<worktree>/test-fixtures/backups/local-backup.zip"}'
+  import ran (isError false); checkpoint count stays 4 (the "Before import" found the site unchanged since the prompt's checkpoint);
+  the message's entry: "checkpoint":{"siteId":"d23dbdda-…","id":"31695e68"}
+
+## 5. A site filled from a backup right after it's created
+$ studio site create --path r4-new --name "R4 New" --skip-browser --no-start
+$ studio import <worktree>/test-fixtures/backups/local-backup.zip --path r4-new     (3.9 s)
+$ studio checkpoint list --path r4-new --format json   -> 1 a69e2407:import frees 40269016
+In `studio ui`, Add site → Import → local-backup.zip → "R4 From Backup": the new site's Checkpoints page lists
+"Before import · Deleting it frees 38.4 MB" (light-new-site-before-import.png, dark-new-site-before-import.png).
+
+## 6. The same name loss in `studio ui` (light-unnamed-save-renames.png, dark-unnamed-save-renames.png)
+R4 A → Settings → Checkpoints → Save checkpoint… "UI first" → new row "UI first".
+Save checkpoint… again with no name → toast "Checkpoint saved"; the row now reads "Saved by hand".
