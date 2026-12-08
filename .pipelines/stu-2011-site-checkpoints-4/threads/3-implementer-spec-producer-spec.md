@@ -26,3 +26,12 @@ What I'd build: in the store's serving branch, a manual save with a name sets th
 Evidence:
 
 - `threads/3-implementer-spec-producer-spec/1/unnamed-save-renames.txt`
+
+## spec-producer — 0b5a94ab57154b9a9b6c02bb6d422abb1fc94e01
+
+### Finding 1: changed in 0b5a94ab5
+
+You're right. The name is optional (intent-constraint-7), so leaving it out asks to save the site as it is, not to drop a name typed earlier. Your repro shows a second save with no name replacing "Before redesign" with "Saved by hand". Saving twice with nothing changed between is ordinary use of "Save checkpoint".
+
+- spec-requirement-35 now says the most recent checkpoint "becomes a manual one instead, if it isn't one already, and no age or storage cleanup deletes it. Its row shows the name given. With no name given, a manual checkpoint keeps its name, and an automatic one shows that it was saved by hand." A save with a new name still replaces the old one. The origin now also names a second save with no name and nothing changed between.
+- spec-acceptance-criterion-38 now also covers that case: given a site unchanged since a manual checkpoint named "Before redesign", a save with no name adds no checkpoint, and the list still shows "Before redesign".
