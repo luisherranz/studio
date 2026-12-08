@@ -4,7 +4,7 @@
 
 A Studio Code prompt, a pull, or an import changes a local site's files and database for good. WordPress Studio has no way back short of a backup the user made themselves. Nothing named checkpoint, rewind or rollback exists in the apps or packages, and "snapshot" already names preview sites.
 
-The change adds checkpoints: save points of a local site's whole folder and database. They are taken automatically at the start of each Studio Code prompt and before a pull or an import, or saved by hand. Each site lists its checkpoints with Restore and Delete. Every restore first saves the current state, so it can be undone. Checkpoints are available in the Desktop app, in `studio ui`, in Studio Cloud, and in the CLI. They belong to the site, are cleaned up by age and by a per-site storage cap, and can be turned off for the app or for one site.
+The change adds checkpoints: save points of a local site's whole folder and database. They are taken automatically at the start of each Studio Code prompt and before every pull or import, or saved by hand. When the site hasn't changed since its last checkpoint, no new one is saved, and that last one serves instead. Each site lists its checkpoints with Restore and Delete. Every restore first saves the current state, so it can be undone. Checkpoints are available in the Desktop app, in `studio ui`, in Studio Cloud, and in the CLI. They belong to the site, are cleaned up by age and by a per-site storage cap, and can be turned off for the app or for one site.
 
 ## Requirements
 
@@ -20,7 +20,7 @@ origin: derived intent-constraint-4: checkpoints are saved at the start of every
 
 observed: before each turn the CLI only asks the daemon whether the chat's site is running (read `apps/cli/commands/ai/index.ts:637-660`). Pull and import stop a running site and start it again afterward (read the tool descriptions in `packages/agent/node/tools/pull-site.ts:11` and `import-site.ts:7`).
 
-spec-requirement-3: Before every restore, from any surface, WordPress Studio saves a checkpoint of the site's current state, listed as "Before restore". Restoring that checkpoint undoes the restore. When it can't be saved, the restore doesn't start, the site is unchanged, and the user is told why.
+spec-requirement-3: Before every restore, from any surface, WordPress Studio saves a checkpoint of the site's current state, listed as "Before restore", unless the site is unchanged since its most recent checkpoint (spec-requirement-34). Restoring that checkpoint undoes the restore. When it can't be saved, the restore doesn't start, the site is unchanged, and the user is told why.
 
 origin: from-intent intent-constraint-2
 
@@ -28,25 +28,19 @@ spec-requirement-4: In the app, restoring a checkpoint, deleting one, "Delete al
 
 origin: from-intent intent-constraint-3, intent-constraint-4
 
-spec-requirement-5: WordPress Studio saves one checkpoint of the chat's local site at the start of each Studio Code prompt, before the agent changes anything. This includes the first prompt of a chat and each queued prompt when it starts. It applies in the Desktop app, in `studio ui`, and in `studio code` in a terminal. The checkpoint holds the edits made since the previous prompt, by hand or in other chats.
+spec-requirement-5: At the start of each Studio Code prompt, before the agent changes anything, WordPress Studio saves one checkpoint of the chat's local site, unless the site is unchanged since its most recent checkpoint (spec-requirement-34). This includes the first prompt of a chat and each queued prompt when it starts. It applies in the Desktop app, in `studio ui`, and in `studio code` in a terminal. The checkpoint holds the edits made since the previous prompt, by hand or in other chats.
 
 origin: from-intent intent-constraint-4
 
 observed: the apps run one turn per message by forking `studio code sessions resume` (read `packages/agent/node/run-manager.ts:217-243`). The turn records the user's prompt before the agent runs (read `apps/cli/commands/ai/index.ts:688-713`). A terminal `studio code` runs the same turn in-process (read `apps/cli/commands/ai/index.ts:899-913`). A queued prompt starts its own run after the previous one ends (read `apps/ui/src/data/agent-runs/use-agent-run.ts:124-144`).
 
-spec-requirement-6: No checkpoint is saved partway through a turn, other than one the agent saves or restores itself with `studio site checkpoint`. None of these adds one:
+spec-requirement-6: Answering a question the agent asked, or a message steered into the running turn, saves no checkpoint: both belong to the turn whose prompt's checkpoint holds the state before them. Within a turn, checkpoints are added only before the agent's pulls and imports (spec-requirement-10) and by the `studio site checkpoint` commands the agent runs itself.
 
-- answering a question the agent asked;
-- a message steered into the running turn;
-- a pull or an import the agent runs during the turn with its pull and import tools into the site whose checkpoint this turn's prompt saved.
+origin: derived intent-constraint-4 ("No checkpoint is taken partway through a run: restoring undoes everything the agent did in answer to that message"), intent-constraint-11 ("so the agent and scripts can use checkpoints too"): a message steered into a running turn, and the agent's question.
 
-The prompt's checkpoint already holds the state before them. A pull or an import the agent runs into any other site saves its own checkpoint (spec-requirement-10), since no checkpoint of this turn holds that site.
+observed: Steer is offered in the composer while the agent works (read `apps/ui/src/features/composer/submit-button/index.tsx:43`) and delivers the message into the same turn (read `apps/cli/commands/ai/index.ts:722-733`). The agent's question waits inside the same run (read `apps/cli/ai/output-adapter.ts:203-232`).
 
-origin: derived intent-constraint-4 ("No checkpoint is taken partway through a run: restoring undoes everything the agent did in answer to that message"), intent-constraint-6, intent-constraint-11 ("so the agent and scripts can use checkpoints too"): a message steered into a running turn, the agent's question, and the agent's `site_pull` and `site_import` tools, which take any local site by name or path.
-
-observed: Steer is offered in the composer while the agent works (read `apps/ui/src/features/composer/submit-button/index.tsx:43`) and delivers the message into the same turn (read `apps/cli/commands/ai/index.ts:722-733`). The agent's question waits inside the same run (read `apps/cli/ai/output-adapter.ts:203-232`). The agent pulls and imports with its `site_pull` and `site_import` tools, which run the CLI's pull and import in the turn's own process (read `packages/agent/node/tools/pull-site.ts`, `import-site.ts`, `apps/cli/ai/host.ts:159-160`, `apps/cli/ai/host.ts:220-235`).
-
-spec-requirement-7: Every user message that started a prompt with a checkpoint shows "Restore to before this", not only the latest message. It restores that prompt's checkpoint, which undoes everything the agent did in answer to the message and every later change to the site. The action doesn't appear on a message without a checkpoint. That covers a steered message, a message sent before this change, a prompt that got no checkpoint, and one whose checkpoint was deleted.
+spec-requirement-7: Every user message whose prompt has a checkpoint, saved at its start or serving it (spec-requirement-34), shows "Restore to before this", not only the latest message. It restores that checkpoint, which undoes everything the agent did in answer to the message and every later change to the site. The action doesn't appear on a message without one. That covers a steered message, a message sent before this change, a prompt sent while checkpoints were off for the site, one whose checkpoint couldn't be saved, and one whose checkpoint was deleted.
 
 origin: from-intent intent-constraint-4
 
@@ -64,17 +58,11 @@ origin: derived intent-constraint-4: a checkpoint that can't be saved, a case th
 
 observed: a prompt runs today with no checkpoint step (read `apps/cli/commands/ai/index.ts:614-713`).
 
-spec-requirement-10: Before a pull or an import into an existing local site, WordPress Studio saves a checkpoint listed as "Before pull" or "Before import". This applies from any surface: the app, `studio pull`, `studio import`, an agent through `studio mcp`, and the Studio Code agent's pull and import tools apart from what spec-requirement-6 exempts. When the checkpoint can't be saved, the pull or import doesn't start, the site is unchanged, and the user is told why.
+spec-requirement-10: Before every pull or import into a local site, WordPress Studio saves a checkpoint listed as "Before pull" or "Before import", unless the site is unchanged since its most recent checkpoint (spec-requirement-34). This applies from any surface: the app, its Add site flow included; `studio pull` and `studio import`; an agent through `studio mcp`; and the Studio Code agent's pull and import tools during a turn, into any site, the chat's own and one the agent created in that turn included. When the checkpoint can't be saved, the pull or import doesn't start, the site is unchanged, and the user is told why.
 
-origin: from-intent intent-constraint-6
+origin: from-intent intent-constraint-6, `0-intent/constraint-1.md`
 
-observed: pull and import always run into a site already registered (read `apps/cli/commands/pull.ts:2-3`, `apps/cli/commands/import.ts:312`). The Desktop app, `studio ui` and the agent run them through the CLI commands (read `apps/studio/src/modules/sync/lib/ipc-handlers.ts:181`, `apps/local/src/index.ts:2354`, `apps/cli/ai/host.ts:159-160`, `apps/cli/ai/host.ts:220-235`).
-
-spec-requirement-11: No checkpoint is saved for the import or pull that fills a new site: one added from a backup or from a remote site in the Add site flow, or one the Studio Code agent created earlier in the same turn.
-
-origin: derived intent-constraint-6 ("into an existing site, since both overwrite it"): the Add site flow, and the agent asked for a local copy of a WordPress.com site, create an empty local site and then import or pull into it, so there is nothing of the user's to keep.
-
-observed: read `apps/ui/src/features/sites/add-site-dialog/import-panel.tsx:101-127`, `apps/ui/src/features/sites/add-site-dialog/connect-site.ts:143-149`, and `packages/agent/node/skills/edit-manage-remote-site/SKILL.md:9` ("create a local site with `site_create`, then `site_pull` the WordPress.com site into it").
+observed: pull and import always run into a site already registered (read `apps/cli/commands/pull.ts:2-3`, `apps/cli/commands/import.ts:312`). The Add site flow creates the site and then imports or pulls into it (read `apps/ui/src/features/sites/add-site-dialog/import-panel.tsx:101-127`, `apps/ui/src/features/sites/add-site-dialog/connect-site.ts:143-149`), and the agent is told to "create a local site with `site_create`, then `site_pull` the WordPress.com site into it" (read `packages/agent/node/skills/edit-manage-remote-site/SKILL.md:9`). The agent's `site_pull` and `site_import` tools take any local site by name or path (read `packages/agent/node/tools/pull-site.ts`, `import-site.ts`). The Desktop app, `studio ui` and the agent run pulls and imports through the CLI commands (read `apps/studio/src/modules/sync/lib/ipc-handlers.ts:181`, `apps/local/src/index.ts:2354`, `apps/cli/ai/host.ts:159-160`, `apps/cli/ai/host.ts:220-235`).
 
 spec-requirement-12: "Save checkpoint", in the site menu and in the site's Checkpoints list, saves a checkpoint now, with an optional name. `studio site checkpoint create --name "Before redesign"` does the same. Manual checkpoints are never deleted automatically.
 
@@ -96,7 +84,7 @@ origin: from-intent intent-constraint-8
 
 observed: a build that finds a newer config version refuses it with an "update Studio" message, and an added optional field needs no version change (read `packages/common/lib/config/README.md:30-32`).
 
-spec-requirement-16: App settings has "Keep checkpoints for 7 days / 30 days / 90 days / Forever", set to 30 days by default. Automatic checkpoints older than that are deleted without the user acting. This happens no later than the next time a checkpoint is saved for that site or `studio site checkpoint prune` runs for it. Manual checkpoints are kept whatever their age.
+spec-requirement-16: App settings has "Keep checkpoints for 7 days / 30 days / 90 days / Forever", set to 30 days by default. Automatic checkpoints older than that are deleted without the user acting, apart from what spec-requirement-34 keeps. This happens no later than the next time a checkpoint is saved for that site or `studio site checkpoint prune` runs for it. Manual checkpoints are kept whatever their age.
 
 origin: from-intent intent-constraint-9
 
@@ -104,13 +92,17 @@ spec-requirement-17: Once a site's checkpoints hold more than 5 GB, its oldest a
 
 origin: from-intent intent-constraint-9
 
-spec-requirement-18: The storage cap never deletes the checkpoint just saved. Each prompt on a site whose own files pass 5 GB still has its checkpoint.
+spec-requirement-18: The storage cap never deletes a site's most recent checkpoint. Each prompt on a site whose own files pass 5 GB still has its checkpoint.
 
-origin: derived intent-constraint-9: the intent names sites with very large uploads. On a site over 5 GB the newest checkpoint alone passes the cap, and deleting it would leave the prompt with nothing to restore.
+origin: derived intent-constraint-9: the intent names sites with very large uploads. On a site over 5 GB the most recent checkpoint alone passes the cap, and it is the one the latest prompt restores, whether saved for it or serving it (spec-requirement-34).
 
-spec-requirement-19: A site's checkpoints share stored data. A checkpoint saved when nothing changed since the site's previous one adds no data. Otherwise it adds about the size of what changed, in the files and in the database. A change of a few kilobytes to a theme file, or to a few database rows, adds kilobytes, not a copy of the site or of its database.
+observed: the cleanup built so far spares only a checkpoint it has just saved, and `prune` spares none (read `apps/cli/lib/checkpoints.ts:479-494`, `apps/cli/lib/checkpoints.ts:585-589`).
 
-origin: from-intent intent-constraint-5, intent-constraint-9 ("50 CSS tweaks add a few KB"), intent-constraint-10 ("checkpoints share stored data")
+spec-requirement-19: When a checkpoint would be saved, at a prompt's start, before a pull, an import or a restore, or by hand, and the site's files and database are the same as in its most recent checkpoint, no checkpoint is added. The site's Checkpoints list keeps only that most recent one, and the site's checkpoint storage doesn't grow. Otherwise the new checkpoint adds about the size of what changed, in the files and in the database: a change of a few kilobytes to a theme file, or to a few database rows, adds kilobytes, not a copy of the site or of its database.
+
+origin: from-intent `0-intent/constraint-2.md`, intent-constraint-5, intent-constraint-9 ("50 CSS tweaks add a few KB"), intent-constraint-10 ("checkpoints share stored data")
+
+observed: the checkpoints built so far add a row to the list on every save, also when nothing changed (read `apps/cli/lib/checkpoints.ts:320-340`).
 
 spec-requirement-20: The app gives each local site a Checkpoints list, opened from that site. Each row shows the checkpoint's date and where it came from:
 
@@ -198,35 +190,49 @@ origin: derived intent-constraint-13, intent-constraint-2: the FAQ tells users h
 
 observed: read `docs/user/docs/developer-tools/studio/frequently-asked-questions.md:44-56`.
 
+spec-requirement-34: When a prompt, a pull, an import or a restore adds no checkpoint because the site is unchanged since its most recent one (spec-requirement-19), that most recent checkpoint serves it instead:
+
+- the prompt runs, and its message offers "Restore to before this", which restores that checkpoint. The chat shows no notice that no checkpoint was saved.
+- the pull, import or restore runs, and restoring that checkpoint undoes it.
+- age cleanup keeps that checkpoint at least as long as it would keep one saved at that moment.
+
+origin: derived intent-constraint-4, intent-constraint-2, intent-constraint-6, intent-constraint-9, `0-intent/constraint-2.md`: a turn that ends by asking the user leaves the site unchanged, and the user's answer starts the next prompt, the one that changes the site. A pull the agent runs at the start of a turn finds the site unchanged since the prompt's checkpoint. A site left alone longer than "Keep checkpoints for" finds its most recent checkpoint already past it.
+
+observed: the agent is told to end its turn right after asking, "the answer arrives as the user's next message" (read `packages/agent/node/system-prompt.ts:137`), and to answer questions about a site (read `packages/agent/node/system-prompt.ts:145`). The cleanup built so far counts a checkpoint's age from when it was saved (read `apps/cli/lib/checkpoints.ts:496-498`).
+
+spec-requirement-35: When the user saves a checkpoint by hand, in the app or with `studio site checkpoint create`, and the site is unchanged since its most recent checkpoint, no checkpoint is added. That most recent checkpoint becomes a manual one instead: its row shows the name given, or that it was saved by hand, and no age or storage cleanup deletes it.
+
+origin: derived intent-constraint-9 ("Manual checkpoints are never cleaned up automatically"), intent-constraint-7, `0-intent/constraint-2.md`: the user saves by hand after a turn that ended by asking them, before answering it, when the most recent checkpoint is that turn's automatic one.
+
+observed: the agent ends its turn right after asking and waits for the user's next message (read `packages/agent/node/system-prompt.ts:137`).
+
 ## Acceptance criteria
 
 spec-acceptance-criterion-1: Given a site whose files and database changed after a checkpoint, when the user restores the checkpoint, then the site's folder holds exactly the checkpoint's files with their contents, and wp-admin shows the content and settings the site had then.
 
 spec-acceptance-criterion-2: Given a running site, when a checkpoint is saved, then the site serves pages throughout; when a checkpoint is restored, then the site is running afterward and serves the restored content.
 
-spec-acceptance-criterion-3: Given any restore, when it finishes, then the site's list shows a new "Before restore" checkpoint, and restoring that checkpoint returns the site to its state before the restore.
+spec-acceptance-criterion-3: Given a site changed since its most recent checkpoint, when a restore finishes, then the site's list shows a new "Before restore" checkpoint, and restoring it returns the site to its state before the restore. Given a site unchanged since its most recent checkpoint, when the user restores an older one, then the list gains no checkpoint, and restoring that most recent one returns the site to its state before the restore.
 
 spec-acceptance-criterion-4: Given a restore whose safety checkpoint can't be saved, when the user restores, then the site is unchanged and the user is told why.
 
 spec-acceptance-criterion-5: Given the user chooses Restore, Delete, "Delete all" or "Clear all" in the app, then nothing changes until they confirm. The restore confirmation says that changes since the checkpoint, including those made outside the chat, are undone, and that the current state is saved first.
 
-spec-acceptance-criterion-6: Given a chat on a local site with checkpoints on, when the user sends its first prompt and each later or queued one, in the Desktop app, `studio ui` or a terminal `studio code`, then the site's Checkpoints list gains one checkpoint per prompt, showing the prompt and the chat's title. Restoring a prompt's checkpoint also undoes the agent's first change in that prompt.
+spec-acceptance-criterion-6: Given a chat on a local site with checkpoints on, when the user sends its first prompt and each later or queued one, in the Desktop app, `studio ui` or a terminal `studio code`, then the site's Checkpoints list gains one checkpoint for each prompt that finds the site changed since its most recent checkpoint, showing the prompt and the chat's title. Restoring a prompt's checkpoint also undoes the agent's first change in that prompt.
 
 spec-acceptance-criterion-7: Given the user edited the site in wp-admin after a prompt finished, when they send the next prompt and later restore to before it, then the wp-admin edit is present.
 
-spec-acceptance-criterion-8: Given a running turn, when the user answers the agent's question or steers a message, or the agent pulls or imports with its tools into the chat's site, whose checkpoint this prompt saved, then the list gains no checkpoint. Restoring the prompt's checkpoint undoes that pull or import too.
+spec-acceptance-criterion-8: Given a running turn, when the user answers the agent's question or steers a message, then the list gains no checkpoint. When the agent pulls or imports with its tools into the chat's site after the site changed since the prompt's checkpoint, then a "Before pull" or "Before import" checkpoint is listed, holding the site as it was just before; when nothing changed since, the list gains none. Either way, restoring the prompt's checkpoint undoes the pull or import too.
 
 spec-acceptance-criterion-9: Given a chat with several prompts that have checkpoints, when the user looks at any of those messages, then it offers "Restore to before this". Confirming it returns the site to its state when that message was sent.
 
-spec-acceptance-criterion-10: Given a steered message, a message sent before this change, or a prompt whose checkpoint wasn't saved or was deleted, when the user looks at that message, then it offers no "Restore to before this".
+spec-acceptance-criterion-10: Given a steered message, a message sent before this change, or a prompt sent with checkpoints off or whose checkpoint couldn't be saved or was deleted, when the user looks at that message, then it offers no "Restore to before this".
 
 spec-acceptance-criterion-11: Given a chat whose agent is working, then none of its messages offers "Restore to before this" until the agent stops.
 
 spec-acceptance-criterion-12: Given a prompt whose checkpoint can't be saved, when the user sends it, then the agent answers it, its message offers no restore, and the chat says no checkpoint was saved for it.
 
-spec-acceptance-criterion-13: Given an existing local site with checkpoints on, when the user pulls or imports into it from the app, the CLI, or an agent through `studio mcp`, or a Studio Code agent does with its tools in a turn whose prompt saved no checkpoint of that site, including a chat with no local site, then a "Before pull" or "Before import" checkpoint is listed, holding the site as it was before. When that checkpoint can't be saved, the pull or import doesn't start, the site is unchanged, and the user is told why.
-
-spec-acceptance-criterion-14: Given the Add site flow creating a site from a backup or a remote site, or the Studio Code agent creating a site and pulling into it in one turn, when it finishes, then the new site's Checkpoints list is empty.
+spec-acceptance-criterion-13: Given a local site with checkpoints on, including one the Add site flow or the Studio Code agent has just created, when the app, the CLI, an agent through `studio mcp`, or a Studio Code agent's tools in any chat pull or import into it, then a "Before pull" or "Before import" checkpoint is listed, holding the site as it was before, unless the site was unchanged since its most recent checkpoint. When that checkpoint can't be saved, the pull or import doesn't start, the site is unchanged, and the user is told why.
 
 spec-acceptance-criterion-15: Given a local site, when the user chooses "Save checkpoint" in the site menu or in its Checkpoints list, with a name or without one, or runs `studio site checkpoint create --name "Before redesign"`, then the list shows a manual checkpoint with that name, or marked as saved by hand. No age or storage cleanup ever deletes it.
 
@@ -238,11 +244,11 @@ spec-acceptance-criterion-18: Given the settings changed in the Desktop app, whe
 
 spec-acceptance-criterion-19: Given "Keep checkpoints for 7 days" and an automatic and a manual checkpoint both older than 7 days, when the site's next checkpoint is saved or `prune` runs, then the automatic one is gone and the manual one stays. Given "Forever", no checkpoint is deleted by age.
 
-spec-acceptance-criterion-20: Given a site whose checkpoints pass 5 GB, when a checkpoint is saved, then its oldest automatic checkpoints are deleted until the site's checkpoints hold 5 GB or less. Its manual checkpoints and the new one stay. The user is told the first time this happens and not again.
+spec-acceptance-criterion-20: Given a site whose checkpoints pass 5 GB, when a checkpoint is saved, then its oldest automatic checkpoints are deleted until the site's checkpoints hold 5 GB or less. Its manual checkpoints and its most recent one stay. The user is told the first time this happens and not again.
 
 spec-acceptance-criterion-21: Given a site whose own files pass 5 GB, when the user sends a prompt, then its checkpoint stays listed and the message offers "Restore to before this".
 
-spec-acceptance-criterion-22: Given a site with a checkpoint and no change since, when another is saved, then the site's checkpoint storage doesn't grow. Given a change of a few kilobytes to a theme file or to a few database rows, it grows by about that much, not by the size of the site or of its database.
+spec-acceptance-criterion-22: Given a site unchanged since its most recent checkpoint, when a prompt starts, a pull, an import or a restore runs, or the user saves a checkpoint by hand, then the site's Checkpoints list gains no checkpoint and its checkpoint storage doesn't grow. Given a change of a few kilobytes to a theme file or to a few database rows, a new checkpoint grows the storage by about that much, not by the size of the site or of its database.
 
 spec-acceptance-criterion-23: Given a local site, when the user opens its Checkpoints list, then each row shows the date, the origin, and the space deleting it frees, with Restore and Delete, and the list has "Save checkpoint" and "Delete all". Deleting a row frees about the space it showed, and "Delete all" empties the list.
 
@@ -270,6 +276,12 @@ spec-acceptance-criterion-34: Given the same sites, when the user works with che
 
 spec-acceptance-criterion-35: Given a site with checkpoints switched to MySQL as the FAQ describes, when the user opens its Checkpoints list, then its checkpoints are listed and can be deleted, and restoring one is refused with the message that MySQL sites aren't supported yet, leaving the site unchanged.
 
+spec-acceptance-criterion-36: Given a turn that ended by asking the user a question without changing the site, when the user answers with the next prompt, then the site's Checkpoints list gains no checkpoint, the chat shows no notice about it, and the answer's message offers "Restore to before this", which returns the site to its state when the answer was sent.
+
+spec-acceptance-criterion-37: Given "Keep checkpoints for 7 days" and a site unchanged since an automatic checkpoint saved 8 days ago, when the user sends a prompt, then its message offers "Restore to before this" for the next 7 days.
+
+spec-acceptance-criterion-38: Given a site unchanged since its most recent checkpoint, an automatic one, when the user chooses "Save checkpoint" with a name or runs `studio site checkpoint create --name`, then the list gains no checkpoint, that most recent one shows the name, and no age or storage cleanup deletes it.
+
 ## Exclusions
 
 spec-exclusion-1: The conversation doesn't rewind with the site. After a restore the chat keeps every message.
@@ -287,12 +299,13 @@ spec-exclusion-4: A prompt in a chat set to the site's live WordPress.com enviro
 - Two chats working on one site at once: restoring one prompt's checkpoint undoes the other chat's work too. Checkpoints are whole-site (intent-constraint-1), and the restore confirmation says everything since is undone.
 - A site folder emptied outside Studio: Studio drops the site's record (observed: `apps/cli/commands/_events.ts:64-70`). Its checkpoints don't have to go then, and "Clear all" removes them.
 - Messages copied into a chat branched from another: not required either way. The original chat's messages and the site's Checkpoints list still offer those checkpoints.
-- `studio pull` or `studio import` run by the agent through its shell during a turn: nothing tells the agent to, since it has pull and import tools (observed: `grep -rn "studio pull\|studio import" packages/agent/node` finds nothing).
 - A chat whose agent creates its site: its first prompt had no local site to save, so it gets no checkpoint (observed: `packages/agent/node/tools/create-site.ts:24-31`).
 - Reading not taken: `studio site checkpoint …` only under the hidden `site` group. The CLI lists every site command at the top level (observed: `apps/cli/index.ts:211-213`), so a command only there would be missing from `studio --help`.
 - Reading not taken: off also stops manual saves. The intent's case for off is the cost of automatic checkpoints on large sites.
-- Reading not taken: a pull or an import the agent runs during a turn into the site its prompt's checkpoint holds also saves "Before pull" or "Before import". intent-constraint-4 says no checkpoint is taken partway through a run.
-- Reading not taken: no pull or import the agent runs during a turn saves a checkpoint, whatever its site. intent-constraint-4's reason, that restoring the prompt's checkpoint undoes the whole run, covers only the site that checkpoint holds, and intent-constraint-6 protects every existing site a pull or an import overwrites.
+- Reading not taken: the pull or import that fills a site just created, by the Add site flow or by the agent in the same turn, saves no checkpoint. `0-intent/constraint-1.md` says to always save one and drop the skipping.
+- Reading not taken: "the last checkpoint" also covers the checkpoint the site was last restored to. After a restore the most recent checkpoint is the one saved before it, and the constraint compares with the last checkpoint, not the last one restored.
+- Reading not taken: a manual save on an unchanged site still adds a checkpoint. `0-intent/constraint-2.md` says to save nothing.
+- Reading not taken: a manual save on an unchanged site only says nothing changed. The moment the user saved would then go with an automatic checkpoint's cleanup, against intent-constraint-9.
 - Reading not taken: the storage-cap notice once per site. The intent says Studio says so once.
 - Reading not taken: retention set per site. The intent gives per-site settings only for on/off.
 - Reading not taken: without a terminal, the CLI refuses restore and delete unless given a confirming flag. CLI commands don't prompt and do as asked without a terminal today (observed: `apps/cli/commands/uninstall.ts:103`).
