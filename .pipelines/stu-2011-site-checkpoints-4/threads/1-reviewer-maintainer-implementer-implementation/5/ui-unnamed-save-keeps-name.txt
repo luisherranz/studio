@@ -1,0 +1,13 @@
+# studio ui (node .pipelines/bin/env.mjs ui up), my own WordPress Studio, after 634367319, on ck-rename.
+# Before: its latest checkpoint a8d447f0 was a prompt's that an unnamed CLI save had made "Saved by hand" (cli-unnamed-save-keeps-name.txt).
+
+# Site menu → Save checkpoint… → Name (optional): "Before launch" → Save checkpoint. Toast: "Checkpoint saved".
+$ studio checkpoint list --path ck-rename --format json
+[{"id":"a8d447f0","createdAt":"2026-12-08T11:40:38.669Z","origin":{"kind":"manual","name":"Before launch"},"frees":6172},{"id":"0e96b345",...,"origin":{"kind":"manual","name":"After review"}},{"id":"84f5a3cd",...,"origin":{"kind":"manual"}}]
+
+# Site menu → Save checkpoint… with the name left empty → Save checkpoint, twice. Toast: "Checkpoint saved".
+# The store's row for the latest checkpoint after each (served_at is when it last served a save):
+{"id":"a8d447f0","served_at":"2026-12-08T11:41:06.037Z","origin":"{\"kind\":\"manual\",\"name\":\"Before launch\"}"}
+{"id":"a8d447f0","served_at":"2026-12-08T11:41:27.198Z","origin":"{\"kind\":\"manual\",\"name\":\"Before launch\"}"}
+
+# Settings → Site → Checkpoints lists "Before launch", "After review", "Saved by hand" (ui-unnamed-save-keeps-name-light.png, ui-unnamed-save-keeps-name-dark.png).

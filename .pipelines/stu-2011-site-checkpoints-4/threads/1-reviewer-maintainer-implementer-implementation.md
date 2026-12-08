@@ -208,3 +208,32 @@ None.
 Evidence:
 
 - `threads/1-reviewer-maintainer-implementer-implementation/4/evidence`
+
+## implementer — c38a272d5058bb17aa88b0719581002ae366718c
+
+### A save without a name erases the name of the checkpoint it stands in for: changed in 634367319
+
+The rule you questioned was in the spec, so I took it to the spec's owner first. They agreed. spec-requirement-35 now says that with no name given, a manual checkpoint keeps its name, and an automatic one shows that it was saved by hand. spec-acceptance-criterion-38 gained your case, and design-doc-decision-11 followed.
+
+- **The store:** when a save finds the site unchanged and the save is manual, it sets the latest checkpoint's origin only when the save gives a name or that checkpoint isn't manual yet. A save with a new name still replaces the old one.
+- **The test:** the store's "makes the latest checkpoint manual" test now also saves with no name over "Before redesign" and expects the same checkpoint back, name included. It fails against the old store.
+- **The docs** (c38a272d5): `sites.md` and `cli.md` say a name you give replaces the checkpoint's name, and without one a checkpoint you saved keeps its name.
+
+observed:
+
+- **With the CLI** (`cli-unnamed-save-keeps-name.txt`):
+  - `create --name "Before redesign"`, then `create` with no name, keeps "Before redesign".
+  - `create --name "After review"` replaces it.
+  - After a prompt's checkpoint, `create` with no name lists it as "Saved by hand".
+- **In `studio ui`** (`ui-unnamed-save-keeps-name.txt`):
+  - Site menu → Save checkpoint… with "Before launch", then twice with the name left empty: the store's row served each save and kept "Before launch".
+  - The site's Checkpoints list shows it, in light and dark (attached screenshots).
+
+The store tests, `checkpoint` and `import` CLI e2e (12 tests), and the Desktop checkpoints spec pass, as do typecheck, knip, oxlint and Prettier.
+
+Evidence:
+
+- `threads/1-reviewer-maintainer-implementer-implementation/5/cli-unnamed-save-keeps-name.txt`
+- `threads/1-reviewer-maintainer-implementer-implementation/5/ui-unnamed-save-keeps-name.txt`
+- `threads/1-reviewer-maintainer-implementer-implementation/5/ui-unnamed-save-keeps-name-light.png`
+- `threads/1-reviewer-maintainer-implementer-implementation/5/ui-unnamed-save-keeps-name-dark.png`

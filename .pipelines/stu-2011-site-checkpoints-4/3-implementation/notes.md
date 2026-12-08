@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 
 # Implementation notes
@@ -10,7 +10,7 @@ status: in-progress
 - `studio checkpoint create|list|restore|delete|prune`, top level and under the hidden `site` group, and the `restore` site operation kind (7f84ba760).
 - "Before pull" and "Before import" in `import`, `pull` and `pull-archive` (cfe2e06c5). Every surface runs them with no way to skip them: the Add site flow, `studio ui`'s routes, the IPC handlers, and both agent hosts, the Studio Code turn's included (25d418bd4).
 - A checkpoint per Studio Code prompt in `runAgentTurn`, recorded on `studio.user_prompt` as `checkpoint` or `checkpointError` (5bc4bd33c).
-- A save on a site unchanged since its latest checkpoint adds nothing and returns that checkpoint, for a prompt, a pull, an import, a restore or a manual save. A manual one makes it manual with the name given, and age cleanup counts from when it last served (9541a07d3, 5a50e47b3).
+- A save on a site unchanged since its latest checkpoint adds nothing and returns that checkpoint, for a prompt, a pull, an import, a restore or a manual save. A manual one makes it manual with the name given, and age cleanup counts from when it last served (9541a07d3, 5a50e47b3). Given no name, a manual checkpoint keeps its name (634367319, docs c38a272d5).
 - The storage cap keeps the site's latest checkpoint after every save and on `prune` (a81b73b9d).
 - `@studio/common/sites/checkpoints.ts`: the CLI-backed functions, and removing and measuring checkpoint folders; `site delete` removes the site's store (df4cf5dd4).
 - The app and site checkpoint settings, read and written through `user-preferences.ts` and `sites/metadata.ts` (5d51ecc06).
@@ -23,14 +23,14 @@ status: in-progress
 
 ## Remaining
 
-- A manual save with no name on a site unchanged since a named manual checkpoint replaces that name with "Saved by hand" (observed with the CLI on `ck-rename`). spec-requirement-35 and design-doc-decision-11 ask for it as written; the reviewer asks to keep the name. Asked the spec's owner to keep a manual checkpoint's name when the save it serves gives none. If the spec changes: in the store's serving branch, set the origin for a manual save with a name, and for one with no name only when the latest checkpoint isn't manual; add the case to the "makes the latest checkpoint manual" store test; then answer the reviewer.
+- None.
 
 ## Decisions
 
 - Chunks are 16 KB minus 64 bytes and the store's pages 64 KB: four uncompressed chunks fill a page, and a few changed rows of a 6.5 MB database add about 36 KB (probe: `3-implementation/notes/probe-chunk-size.test.ts`, output `3-implementation/notes/probe-chunk-size-output.txt`). Chunks are deflated, except for files that are already compressed.
 - The database is copied with `backup( source, dest, { rate: 2 ** 31 - 1 } )`, so all pages go in one step.
 - Checkpoint ids are 8 random hex characters; an internal `seq` orders them, so ids aren't reused after the store folder is removed.
-- A save hashes every path first, then compares them with the versions the latest checkpoint holds. When every path matches and none is gone, it sets that checkpoint's `served_at`, and its origin when the save is manual, in the save's transaction, and returns it. Otherwise it adds a checkpoint as before.
+- A save hashes every path first, then compares them with the versions the latest checkpoint holds. When every path matches and none is gone, it sets that checkpoint's `served_at` in the save's transaction and returns it. A manual save also sets its origin, unless the save gives no name and the checkpoint is already manual. Otherwise it adds a checkpoint as before.
 - `served_at` is a nullable column of `checkpoints`. Age cleanup compares `COALESCE( served_at, created_at )` with the cutoff. `createdAt` in what the commands report stays the time the checkpoint was saved.
 - The cap deletes the oldest non-manual checkpoint below `MAX( seq )`, so `cleanUp` takes no "just saved" argument and `prune` spares the latest too. Age cleanup spares no checkpoint by position: a served one has `served_at` of now.
 - Restore holds the `restore` operation, refuses a MySQL site before anything else, stops a running site, saves "Before restore" of the stopped site (or lets the latest serve), rewrites only the paths whose versions differ and always the database (removing `-wal`, `-shm` and `-journal`), then starts the site again with `startWordPressServer( site, logger, 'restore' )`. `'restore'` joined `SiteStartCommand` and its row in `docs/design-docs/analytics-tracks.md`.
@@ -68,6 +68,10 @@ Unchanged saves (design-doc-decision-11's assumption): observed: `apps/cli/lib/t
 
 ## Checks
 
+- A save with no name on an unchanged site, after 634367319:
+  - With the CLI on `ck-rename`: `create --name "Before redesign"` then `create` kept "Before redesign"; `create --name "After review"` replaced it; after a prompt's checkpoint, `create` listed it as "Saved by hand" (`3-implementation/notes/cli-unnamed-save-keeps-name.txt`).
+  - In `studio ui`, light and dark: Save checkpoint… named "Before launch", then twice with no name. The store's row served each save and kept the name, and the site's Checkpoints list shows "Before launch" (`3-implementation/notes/ui-unnamed-save-keeps-name.txt`, `ui-unnamed-save-keeps-name-light.png`, `ui-unnamed-save-keeps-name-dark.png`).
+  - Unit tests of the CLI's lib, checkpoint, ai, command and site tests, `packages/common/sites`, the checkpoint routes and the app's checkpoints: 114 files, 1072 tests passing. CLI e2e `checkpoint` and `import`: 12 tests passing. Desktop e2e `checkpoints`: passing. Typecheck, knip, oxlint and Prettier: clean.
 - The Studio Code agent's imports on the scripted model, in my own WordPress Studio: an agent that renamed the chat's site and then imported into it left "Before import" holding the rename; one that imported into the chat's site before changing anything left only the prompt's checkpoint, whose restore undid the import; one that created "Agent Cafe" in a chat with no site and imported into it left "Before import" on that site (`3-implementation/notes/agent-pull-import-checkpoints.txt`).
 - Inspection: `git grep` finds no `skipCheckpoint`, `--no-checkpoint`, `importIntoSite` or `pullIntoSite` outside `.pipelines`. The Add site flow, `studio ui`'s import and pull routes, the IPC handlers and both agent hosts run `import` and `pull` as at `cb038875`.
 - Light and dark, in `studio ui`, emulating `prefers-color-scheme`:

@@ -1,0 +1,56 @@
+# My own WordPress Studio, the CLI from this worktree after 634367319, on ck-rename (the site of the earlier repro).
+# The CLI was rebuilt before the first command, which restarted the site: the first named save then found it changed.
+$ studio checkpoint list --path ck-rename
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 84f5a3cd │ 2026-12-08 12:37  │ Saved by hand          │ 38.4 MB           │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
+$ studio checkpoint create --name "Before redesign" --path ck-rename   # nothing changed
+Checkpoint 0e96b345 saved
+$ studio checkpoint create --path ck-rename   # nothing changed, no name
+Checkpoint 0e96b345 saved
+$ studio checkpoint list --path ck-rename
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 0e96b345 │ 2026-12-08 12:40  │ Before redesign        │ 2.1 kB            │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 84f5a3cd │ 2026-12-08 12:37  │ Saved by hand          │ 2.1 kB            │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
+$ studio checkpoint create --name "After review" --path ck-rename   # nothing changed, a new name
+Checkpoint 0e96b345 saved
+$ studio checkpoint list --path ck-rename
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 0e96b345 │ 2026-12-08 12:40  │ After review           │ 2.1 kB            │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 84f5a3cd │ 2026-12-08 12:37  │ Saved by hand          │ 2.1 kB            │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
+$ studio wp option update blogname Changed --path ck-rename
+Success: Updated 'blogname' option.
+$ studio code --json --path ck-rename "Hello"   # the scripted model replies, changing nothing
+(exit 0)
+$ studio checkpoint list --path ck-rename
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ a8d447f0 │ 2026-12-08 12:40  │ “Hello” in Hello       │ 6 kB              │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 0e96b345 │ 2026-12-08 12:40  │ After review           │ 0 kB              │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 84f5a3cd │ 2026-12-08 12:37  │ Saved by hand          │ 2.1 kB            │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
+$ studio checkpoint create --path ck-rename   # nothing changed since the prompt, no name
+Checkpoint a8d447f0 saved
+$ studio checkpoint list --path ck-rename
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ a8d447f0 │ 2026-12-08 12:40  │ Saved by hand          │ 6 kB              │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 0e96b345 │ 2026-12-08 12:40  │ After review           │ 0 kB              │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 84f5a3cd │ 2026-12-08 12:37  │ Saved by hand          │ 2.1 kB            │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
