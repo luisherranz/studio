@@ -388,11 +388,10 @@ export interface Connector {
 	// Imports a backup into an already-created site and starts the usable site.
 	// `backupPath` comes from `getFilePath` for the currently selected file.
 	// Its progress and result arrive as sync activity (`onSyncActivity`).
-	// `skipCheckpoint` imports into a site just created for it, which has nothing to keep.
 	importSiteFromBackup(
 		siteId: string,
 		backupPath: string,
-		options?: { suppressTracksEvent?: boolean; skipCheckpoint?: boolean }
+		options?: { suppressTracksEvent?: boolean }
 	): Promise< void >;
 
 	// Preview snapshots (WordPress.com hosted previews of local sites)
@@ -498,12 +497,11 @@ export interface Connector {
 		options?: PushSyncOptions
 	): Promise< void >;
 	// Pulls a connected remote site into the local one, for a provider with `sites.pull`.
-	// `skipCheckpoint` pulls into a site just created for it, which has nothing to keep.
 	pullSite(
 		provider: SitesProviderId,
 		siteId: string,
 		remoteSiteId: string | number,
-		options?: PullSyncOptions & { skipCheckpoint?: boolean }
+		options?: PullSyncOptions
 	): Promise< void >;
 	// Every push, pull and preview, whoever started it, as published by the CLI.
 	onSyncActivity( listener: ( event: SyncEvent ) => void ): () => void;
