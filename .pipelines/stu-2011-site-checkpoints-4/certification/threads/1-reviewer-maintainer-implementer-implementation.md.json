@@ -1,0 +1,8 @@
+{
+  "inputs": [
+    "0-intent/constraint-1.md@4e7ec2d650ba",
+    "0-intent/constraint-2.md@f9abedfda6fa",
+    "0-intent/intent.md@7b1acb8cfd60"
+  ],
+  "approved-commit": "ce2e3c41bd479dbb35eab1605a4cecef8907b1f6"
+}
