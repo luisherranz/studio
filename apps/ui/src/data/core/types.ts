@@ -318,9 +318,11 @@ export interface Connector {
 	// Checkpoints: save points of a site's files and database. Gated by `capabilities.checkpoints`.
 	// The site's checkpoints, newest first.
 	getCheckpoints( siteId: string ): Promise< Checkpoint[] >;
-	// Saves a manual checkpoint now, named `name` when given.
+	// Saves a manual checkpoint now, named `name` when given. A site unchanged since its latest
+	// checkpoint adds none: that one becomes the manual one and is returned.
 	createCheckpoint( siteId: string, name?: string ): Promise< Checkpoint >;
-	// Saves the site's current state as a "Before restore" checkpoint, then restores this one.
+	// Saves the site's current state as a "Before restore" checkpoint, unless its latest checkpoint
+	// already holds it, then restores this one.
 	restoreCheckpoint( siteId: string, checkpointId: string ): Promise< void >;
 	deleteCheckpoint( siteId: string, checkpointId: string ): Promise< void >;
 	deleteAllCheckpoints( siteId: string ): Promise< void >;

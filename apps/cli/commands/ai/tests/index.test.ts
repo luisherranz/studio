@@ -911,6 +911,18 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 		expect( await listCheckpoints( site.id ) ).toHaveLength( 1 );
 	} );
 
+	it( 'records the most recent checkpoint, adding none, for a prompt on a site unchanged since it', async () => {
+		await prompt( 'Which color should the header be?' );
+		const [ asked ] = await listCheckpoints( site.id );
+
+		await prompt( 'Blue' );
+
+		expect( await listCheckpoints( site.id ) ).toEqual( [ asked ] );
+		const entry = await promptEntry();
+		expect( entry.checkpoint ).toEqual( { siteId: site.id, id: asked.id } );
+		expect( entry ).not.toHaveProperty( 'checkpointError' );
+	} );
+
 	it( 'runs the prompt and records why when its checkpoint can’t be saved', async () => {
 		fs.rmSync( site.path, { recursive: true } );
 
