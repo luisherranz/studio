@@ -279,7 +279,7 @@ describe( 'checkpoint store', () => {
 		expect( await listCheckpoints( site.id ) ).toEqual( [] );
 	} );
 
-	it( 'makes the latest checkpoint manual, with the name given, when saved by hand with nothing changed, so no cleanup deletes it', async () => {
+	it( 'makes the latest checkpoint manual, with the name given or its own, when saved by hand with nothing changed, so no cleanup deletes it', async () => {
 		await updateConfig( ( { preferences } ) => {
 			preferences.checkpointRetention = '7';
 		} );
@@ -298,6 +298,7 @@ describe( 'checkpoint store', () => {
 			origin: { kind: 'manual', name: 'Before redesign' },
 		} );
 		expect( await listCheckpoints( site.id ) ).toEqual( [ manual ] );
+		expect( await saveCheckpoint( site, { kind: 'manual' } ) ).toEqual( manual );
 		vi.setSystemTime( new Date( '2027-01-01T00:00:00Z' ) );
 		write( 'wp-content/uploads/photo.jpg', randomBytes( MB ) );
 		const next = await saveCheckpoint( site, { kind: 'pull' }, { storageCap: 1 } );

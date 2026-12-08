@@ -321,7 +321,8 @@ function storeFileContent( db: DatabaseSync, entry: Entry, versionId: number ): 
 /**
  * Writes the folder's current state as a new checkpoint, storing only what changed since the
  * latest. When nothing changed, the latest serves instead and nothing is added: it records when it
- * served, and a manual save makes it manual. Returns the checkpoint that holds the folder now.
+ * served, and a manual save makes it manual, with the save's name if it gives one. Returns the
+ * checkpoint that holds the folder now.
  */
 async function addCheckpoint(
 	db: DatabaseSync,
@@ -346,13 +347,17 @@ async function addCheckpoint(
 				return version !== undefined && isSameVersion( entry, hashes[ index ], version );
 			} );
 		if ( unchanged ) {
-			db.prepare(
-				'UPDATE checkpoints SET served_at = ?, origin = COALESCE( ?, origin ) WHERE seq = ?'
-			).run(
+			db.prepare( 'UPDATE checkpoints SET served_at = ? WHERE seq = ?' ).run(
 				new Date().toISOString(),
-				origin.kind === 'manual' ? JSON.stringify( origin ) : null,
 				previous
 			);
+			if ( origin.kind === 'manual' ) {
+				// Given no name, a manual checkpoint keeps its own.
+				db.prepare(
+					`UPDATE checkpoints SET origin = ? WHERE seq = ?
+					AND ( ? IS NOT NULL OR json_extract( origin, '$.kind' ) <> 'manual' )`
+				).run( JSON.stringify( origin ), previous, origin.name ?? null );
+			}
 			return previous;
 		}
 
