@@ -200,9 +200,9 @@ origin: derived intent-constraint-4, intent-constraint-2, intent-constraint-6, i
 
 observed: the agent is told to end its turn right after asking, "the answer arrives as the user's next message" (read `packages/agent/node/system-prompt.ts:137`), and to answer questions about a site (read `packages/agent/node/system-prompt.ts:145`). The cleanup built so far counts a checkpoint's age from when it was saved (read `apps/cli/lib/checkpoints.ts:496-498`).
 
-spec-requirement-35: When the user saves a checkpoint by hand, in the app or with `studio site checkpoint create`, and the site is unchanged since its most recent checkpoint, no checkpoint is added. That most recent checkpoint becomes a manual one instead: its row shows the name given, or that it was saved by hand, and no age or storage cleanup deletes it.
+spec-requirement-35: When the user saves a checkpoint by hand, in the app or with `studio site checkpoint create`, and the site is unchanged since its most recent checkpoint, no checkpoint is added. That most recent checkpoint becomes a manual one instead, if it isn't one already, and no age or storage cleanup deletes it. Its row shows the name given. With no name given, a manual checkpoint keeps its name, and an automatic one shows that it was saved by hand.
 
-origin: derived intent-constraint-9 ("Manual checkpoints are never cleaned up automatically"), intent-constraint-7, `0-intent/constraint-2.md`: the user saves by hand after a turn that ended by asking them, before answering it, when the most recent checkpoint is that turn's automatic one.
+origin: derived intent-constraint-9 ("Manual checkpoints are never cleaned up automatically"), intent-constraint-7 ("with an optional name"), `0-intent/constraint-2.md`: the user saves by hand after a turn that ended by asking them, before answering it, when the most recent checkpoint is that turn's automatic one; or saves twice with nothing changed between, the second time with no name.
 
 observed: the agent ends its turn right after asking and waits for the user's next message (read `packages/agent/node/system-prompt.ts:137`).
 
@@ -280,7 +280,7 @@ spec-acceptance-criterion-36: Given a turn that ended by asking the user a quest
 
 spec-acceptance-criterion-37: Given "Keep checkpoints for 7 days" and a site unchanged since an automatic checkpoint saved 8 days ago, when the user sends a prompt, then its message offers "Restore to before this" for the next 7 days.
 
-spec-acceptance-criterion-38: Given a site unchanged since its most recent checkpoint, an automatic one, when the user chooses "Save checkpoint" with a name or runs `studio site checkpoint create --name`, then the list gains no checkpoint, that most recent one shows the name, and no age or storage cleanup deletes it.
+spec-acceptance-criterion-38: Given a site unchanged since its most recent checkpoint, an automatic one, when the user chooses "Save checkpoint" with a name or runs `studio site checkpoint create --name`, then the list gains no checkpoint, that most recent one shows the name, and no age or storage cleanup deletes it. Given a site unchanged since a manual checkpoint named "Before redesign", when the user saves a checkpoint with no name, then the list gains no checkpoint and still shows "Before redesign".
 
 ## Exclusions
 
