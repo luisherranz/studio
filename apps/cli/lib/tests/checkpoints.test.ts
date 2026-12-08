@@ -307,7 +307,7 @@ describe( 'checkpoint store', () => {
 		] );
 	} );
 
-	it( 'deletes the oldest automatic checkpoints past the storage cap, keeping manual ones and the one just saved, and records the notice once', async () => {
+	it( 'deletes the oldest automatic checkpoints past the storage cap, keeping manual ones and the latest, and records the notice once', async () => {
 		const storageCap = 4.5 * MB;
 		const saveWithUpload = async ( kind: 'manual' | 'pull' ) => {
 			fs.rmSync( at( 'wp-content/uploads' ), { recursive: true, force: true } );
@@ -336,13 +336,18 @@ describe( 'checkpoint store', () => {
 			shown: false,
 		} );
 
-		// A site whose own files pass the cap keeps the checkpoint just saved.
+		// A site whose own files pass the cap keeps its latest checkpoint, after a save and on prune.
 		await updateConfig( ( { preferences } ) => {
 			preferences.checkpointCapNotice = { siteName: 'My Site', shown: true };
 		} );
 		write( 'wp-content/uploads/video.mp4', randomBytes( 3 * MB ) );
 		const large = ( await saveCheckpoint( site, { kind: 'pull' }, { storageCap } ) ).id;
 
+		expect( ( await listCheckpoints( site.id ) ).map( ( { id } ) => id ) ).toEqual( [
+			large,
+			manual,
+		] );
+		await pruneCheckpoints( site, { storageCap } );
 		expect( ( await listCheckpoints( site.id ) ).map( ( { id } ) => id ) ).toEqual( [
 			large,
 			manual,

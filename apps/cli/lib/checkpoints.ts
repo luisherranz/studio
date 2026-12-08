@@ -500,25 +500,17 @@ async function readRetentionDays(): Promise< number | undefined > {
 /**
  * Deletes the automatic checkpoints older than the retention setting, counting from when each last
  * served a save if that's later than when it was saved. Then, while the store is larger than the
- * storage cap, it deletes the oldest automatic ones but `justSaved`. Manual checkpoints are never
- * deleted. The first time the cap deletes any, it records the site for the app's notice.
+ * storage cap, it deletes the oldest automatic ones but the latest, which the site's latest prompt,
+ * pull, import or restore goes back to. Manual checkpoints are never deleted. The first time the
+ * cap deletes any, it records the site for the app's notice.
  */
 async function cleanUp(
 	db: DatabaseSync,
 	site: StoreSite,
-	storageCap: number,
-	justSaved?: number
+	storageCap: number
 ): Promise< Checkpoint[] > {
 	const retentionDays = await readRetentionDays();
 	const deleted: Checkpoint[] = [];
-	const automatic = () =>
-		db
-			.prepare(
-				`SELECT seq, id, created_at, origin FROM checkpoints
-				WHERE json_extract( origin, '$.kind' ) <> 'manual' AND seq IS NOT ?
-				ORDER BY seq`
-			)
-			.all( justSaved ?? null ) as unknown as CheckpointRow[];
 
 	if ( retentionDays !== undefined ) {
 		const cutoff = new Date( Date.now() - retentionDays * DAY_MS ).toISOString();
@@ -540,9 +532,15 @@ async function cleanUp(
 		}
 	}
 
+	const oldestCappable = db.prepare(
+		`SELECT seq, id, created_at, origin FROM checkpoints
+		WHERE json_extract( origin, '$.kind' ) <> 'manual'
+			AND seq < ( SELECT MAX( seq ) FROM checkpoints )
+		ORDER BY seq LIMIT 1`
+	);
 	let cappedAny = false;
 	while ( fs.statSync( storeFile( site.id ) ).size > storageCap ) {
-		const [ oldest ] = automatic();
+		const oldest = oldestCappable.get() as CheckpointRow | undefined;
 		if ( ! oldest ) {
 			break;
 		}
@@ -573,7 +571,7 @@ export async function saveCheckpoint(
 	const db = await openStore( site.id );
 	try {
 		const seq = await inTransaction( db, () => addCheckpoint( db, site, origin ) );
-		await cleanUp( db, site, storageCap, seq );
+		await cleanUp( db, site, storageCap );
 		return readCheckpoint( db, seq );
 	} finally {
 		db.close();
@@ -654,10 +652,8 @@ export async function restoreCheckpoint( site: StoreSite, id: string ): Promise<
 	const db = await openStore( site.id );
 	try {
 		const target = findCheckpoint( db, id );
-		const beforeRestore = await inTransaction( db, () =>
-			addCheckpoint( db, site, { kind: 'restore' } )
-		);
-		const current = versionsHeldBy( db, beforeRestore );
+		const undo = await inTransaction( db, () => addCheckpoint( db, site, { kind: 'restore' } ) );
+		const current = versionsHeldBy( db, undo );
 		const wanted = versionsHeldBy( db, target.seq );
 		const absolute = ( relativePath: string ) => path.join( site.path, relativePath );
 		// A folder's path sorts before the paths in it.
@@ -689,8 +685,8 @@ export async function restoreCheckpoint( site: StoreSite, id: string ): Promise<
 				writeFileVersion( db, version, file );
 			}
 		}
-		await cleanUp( db, site, STORAGE_CAP, beforeRestore );
-		return readCheckpoint( db, beforeRestore );
+		await cleanUp( db, site, STORAGE_CAP );
+		return readCheckpoint( db, undo );
 	} finally {
 		db.close();
 	}
