@@ -262,7 +262,7 @@ A checkpoint saves a site’s files and database together, so you can return the
 
 To save one yourself, choose **Save checkpoint…** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), or click **Save checkpoint…** on the **Checkpoints** page of the site’s settings. You can give it a name, such as “Before redesign”.
 
-If the site hasn’t changed since its latest checkpoint, WordPress Studio doesn’t save a new one: the latest checkpoint already holds the site as it is, and it stands in for the new one. For example, when you answer a question the agent asked, your answer’s **Restore to before this** returns the site to that same checkpoint. If you save one yourself then, the latest checkpoint takes the name you give it, and it’s kept until you delete it.
+If the site hasn’t changed since its latest checkpoint, WordPress Studio doesn’t save a new one: the latest checkpoint already holds the site as it is, and it stands in for the new one. For example, when you answer a question the agent asked, your answer’s **Restore to before this** returns the site to that same checkpoint. If you save one yourself then, the latest checkpoint becomes one you saved, kept until you delete it. A name you give replaces its name; if you give none, a checkpoint you saved keeps its name.
 
 If WordPress Studio can’t save the checkpoint for a chat message, the agent still answers it, and the message shows **No checkpoint was saved for this message.** If it can’t save the checkpoint before a pull or an import, the pull or import doesn’t start.
 

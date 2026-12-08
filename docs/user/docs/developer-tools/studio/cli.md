@@ -466,7 +466,7 @@ studio checkpoint delete <id>
 studio checkpoint prune
 ```
 
-`studio checkpoint list` shows each checkpoint’s ID, date, origin, and how much space deleting it frees. `studio checkpoint restore` first saves the site as it is as a **Before restore** checkpoint, then rewrites the site’s files and database. When the site hasn’t changed since its latest checkpoint, no checkpoint is added: `restore` keeps that one to undo the restore, and `create` makes it one you saved, with the name you give, kept until you delete it. A running site stops during the restore and starts again after it. In a terminal, `restore` and `delete` ask you to confirm; run from a script, they don’t.
+`studio checkpoint list` shows each checkpoint’s ID, date, origin, and how much space deleting it frees. `studio checkpoint restore` first saves the site as it is as a **Before restore** checkpoint, then rewrites the site’s files and database. When the site hasn’t changed since its latest checkpoint, no checkpoint is added: `restore` keeps that one to undo the restore, and `create` makes it one you saved, kept until you delete it. `--name` replaces its name; without it, a checkpoint you saved keeps its name. A running site stops during the restore and starts again after it. In a terminal, `restore` and `delete` ask you to confirm; run from a script, they don’t.
 
 ## Run WP-CLI commands
 
