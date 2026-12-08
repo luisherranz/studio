@@ -1,0 +1,53 @@
+# Desktop e2e in the Linux container: checkpoints, import, import-formats, import-export and chat.
+
+## First run: import-formats › "imports a backup file into an existing site" failed: auto-login after the import landed on the login form.
+  ✓  1 apps/studio/e2e/chat.test.ts:65:6 › Chat › attaches uploaded files to the draft (1.7s)
+  ✓  3 apps/studio/e2e/chat.test.ts:93:6 › Chat › starts a stopped site on send when auto-start is on, and keeps the preference (7.0s)
+  ✓  2 apps/studio/e2e/checkpoints.test.ts:26:6 › Checkpoints › restores the site’s files and content to a checkpoint saved from the site menu (8.0s)
+  ✓  4 apps/studio/e2e/chat.test.ts:128:6 › Chat › sends an annotation picked on the preview with its image (1.0s)
+  ✓  5 apps/studio/e2e/import-export.test.ts:25:6 › Import / Export › reports a failed import of an invalid SQL file (3.6s)
+  ✓  6 apps/studio/e2e/import-formats.test.ts:93:6 › Import backup formats › imports a new site from a backup file (10.5s)
+  ✓  7 apps/studio/e2e/import-export.test.ts:62:6 › Export / Import round trip › exports a site and imports the export as a new site (13.5s)
+  ✘  8 apps/studio/e2e/import-formats.test.ts:101:6 › Import backup formats › imports a backup file into an existing site (37.3s)
+  ✓  9 apps/studio/e2e/import.test.ts:48:6 › Import › import site from Jetpack backup (29.8s)
+  1) apps/studio/e2e/import-formats.test.ts:101:6 › Import backup formats › imports a backup file into an existing site 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('a.row-title:has-text("Hello world!")')
+    Expected: visible
+    Timeout: 30000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" locator('a.row-title:has-text("Hello world!")') with timeout 30000ms
+      - waiting for locator('a.row-title:has-text("Hello world!")')
+
+
+      63 | 		// The fixture's posts were imported.
+      64 | 		await page.goto( getUrlWithAutoLogin( `${ siteUrl }/wp-admin/edit.php` ) );
+    > 65 | 		await expect( page.locator( 'a.row-title:has-text("Hello world!")' ) ).toBeVisible();
+         | 		                                                                       ^
+      66 |
+      67 | 		// The fixture's pages were imported.
+      68 | 		await page.goto( getUrlWithAutoLogin( `${ siteUrl }/wp-admin/edit.php?post_type=page` ) );
+        at assertImportedSiteContent (/work/apps/studio/e2e/import-formats.test.ts:65:74)
+        at /work/apps/studio/e2e/import-formats.test.ts:119:3
+  (page snapshot at the failure: heading "Log In", textbox "Username or Email Address", link "← Go to MyPet")
+
+## The same test alone, on unchanged code:
+  ✓  1 apps/studio/e2e/import-formats.test.ts:93:6 › Import backup formats › imports a new site from a backup file (10.5s)
+  ✓  2 apps/studio/e2e/import-formats.test.ts:101:6 › Import backup formats › imports a backup file into an existing site (8.6s)
+  2 passed (28.2s)
+
+## The same five files again, on unchanged code:
+  ✓  1 apps/studio/e2e/chat.test.ts:65:6 › Chat › attaches uploaded files to the draft (1.8s)
+  ✓  3 apps/studio/e2e/chat.test.ts:93:6 › Chat › starts a stopped site on send when auto-start is on, and keeps the preference (7.3s)
+  ✓  2 apps/studio/e2e/checkpoints.test.ts:26:6 › Checkpoints › restores the site’s files and content to a checkpoint saved from the site menu (7.7s)
+  ✓  4 apps/studio/e2e/chat.test.ts:128:6 › Chat › sends an annotation picked on the preview with its image (977ms)
+  ✓  5 apps/studio/e2e/import-export.test.ts:25:6 › Import / Export › reports a failed import of an invalid SQL file (3.9s)
+  ✓  6 apps/studio/e2e/import-formats.test.ts:93:6 › Import backup formats › imports a new site from a backup file (10.5s)
+  ✓  8 apps/studio/e2e/import-formats.test.ts:101:6 › Import backup formats › imports a backup file into an existing site (8.6s)
+  ✓  7 apps/studio/e2e/import-export.test.ts:62:6 › Export / Import round trip › exports a site and imports the export as a new site (14.1s)
+  ✓  9 apps/studio/e2e/import.test.ts:48:6 › Import › import site from Jetpack backup (29.5s)
+  9 passed (1.4m)

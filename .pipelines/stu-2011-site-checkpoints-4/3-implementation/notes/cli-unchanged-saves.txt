@@ -1,0 +1,57 @@
+$ studio checkpoint create --path ck-unchanged
+Checkpoint 09b5e958 saved
+$ studio checkpoint create --path ck-unchanged   # nothing changed
+Checkpoint 09b5e958 saved
+$ studio checkpoint list --path ck-unchanged
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 09b5e958 │ 2026-12-08 11:56  │ Saved by hand          │ 38.4 MB           │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
+$ studio checkpoint create --name "Before redesign" --path ck-unchanged   # nothing changed
+Checkpoint 09b5e958 saved
+$ studio checkpoint list --path ck-unchanged
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 09b5e958 │ 2026-12-08 11:56  │ Before redesign        │ 38.4 MB           │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
+$ studio wp option update blogname "Changed" --path ck-unchanged
+Success: Updated 'blogname' option.
+$ studio checkpoint create --path ck-unchanged
+Checkpoint 6665810f saved
+$ studio checkpoint list --path ck-unchanged
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 6665810f │ 2026-12-08 11:56  │ Saved by hand          │ 6 kB              │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 09b5e958 │ 2026-12-08 11:56  │ Before redesign        │ 6 kB              │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
+$ studio checkpoint restore 09b5e958 --path ck-unchanged   # nothing changed since the latest
+Starting WordPress server…
+WordPress server started
+$ studio checkpoint list --path ck-unchanged
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 6665810f │ 2026-12-08 11:56  │ Saved by hand          │ 6 kB              │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 09b5e958 │ 2026-12-08 11:56  │ Before redesign        │ 6 kB              │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
+$ studio wp option get blogname --path ck-unchanged
+ck-unchanged
+$ studio checkpoint restore 6665810f --path ck-unchanged
+WordPress server started
+$ studio wp option get blogname --path ck-unchanged
+Changed
+$ studio checkpoint list --path ck-unchanged
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 63305ce8 │ 2026-12-08 11:56  │ Before restore         │ 0 kB              │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 6665810f │ 2026-12-08 11:56  │ Saved by hand          │ 6 kB              │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 09b5e958 │ 2026-12-08 11:56  │ Before redesign        │ 0 kB              │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘

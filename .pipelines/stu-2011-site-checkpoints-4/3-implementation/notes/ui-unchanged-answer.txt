@@ -1,0 +1,27 @@
+# studio ui (node .pipelines/bin/env.mjs ui up), my own WordPress Studio, model local-llm/scripted.
+
+# Add site → Import → local-backup.zip, named "Added Bakery" (folder added-bakery).
+$ studio checkpoint list --path added-bakery
+e5106c53  2026-12-08 11:58  Before import  38.4 MB
+$ studio wp option get blogname --path added-bakery
+MyPet
+
+# New chat on Added Bakery. The scripted agent answers the first prompt with a question and changes nothing.
+$ curl -X POST <llm>/_next --data '[{"text":"Which color should the header be: blue or green?"}]'
+(composer) Make the header nicer
+$ studio checkpoint list --path added-bakery --format json
+[{"id":"d0a255b5","createdAt":"2026-12-08T11:00:34.912Z","origin":{"kind":"prompt","prompt":"Make the header nicer","chatTitle":"Make the header nicer"},"frees":162647},{"id":"e5106c53","createdAt":"2026-12-08T10:58:34.170Z","origin":{"kind":"import"},"frees":13493434}]
+
+# The answer, with the site's preview open beside the chat.
+(composer) Blue
+$ studio checkpoint list --path added-bakery --format json
+[{"id":"d0a255b5",...},{"id":"e5106c53",...}]   (unchanged: the answer added no checkpoint)
+
+# Messages and their "Restore to before this" button, from the page:
+Make the header nicer => restore | Which color should the header be: blue o => none | Blue => restore | Scripted reply. => none
+
+# "Restore to before this" on "Blue" → Restore: the toast "Added Bakery restored" shows.
+$ studio checkpoint list --path added-bakery --format json
+[{"id":"d0a255b5",...},{"id":"e5106c53",...}]   (unchanged: the site was unchanged since d0a255b5, which undoes the restore)
+$ studio wp option get blogname --path added-bakery
+MyPet

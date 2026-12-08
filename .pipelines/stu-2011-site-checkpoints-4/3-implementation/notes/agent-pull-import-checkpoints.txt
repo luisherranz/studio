@@ -1,19 +1,33 @@
-# The Studio Code agent's import: its own checkpoint on another site, none on a site it just created
-# My own WordPress Studio, model local-llm/scripted, after the change to the turn's host.
+# The Studio Code agent's imports, on the scripted model (local-llm/scripted), in my own WordPress Studio.
+# Each turn: queue the agent's tool calls with POST <llm>/_next, then run `studio code --json`.
 
-$ studio checkpoint list --path ck-target
-No checkpoints
+# A. The agent changes the chat's site, then imports into it.
+$ curl -X POST <llm>/_next --data '[{"tool":"wp_cli","args":{"nameOrPath":"ck-chat","command":"option update blogname AgentChanged"}},{"tool":"site_import","args":{"nameOrPath":"ck-chat","importFile":"<worktree>/test-fixtures/backups/local-backup.zip"}},{"text":"Done."}]'
+$ studio code --json --path ck-chat "Rename the site, then import my backup"
+(tool_execution_end) Imported <worktree>/test-fixtures/backups/local-backup.zip into "ck-chat".
+$ studio checkpoint list --path ck-chat --format json
+[{"id":"8ca47ce7","createdAt":"2026-12-08T10:56:58.031Z","origin":{"kind":"import"},"frees":6171},{"id":"21cf4787","createdAt":"2026-12-08T10:56:56.498Z","origin":{"kind":"prompt","prompt":"Rename the site, then import my backup","chatTitle":"Rename the site, then import my backup"},"frees":6180}]
+$ studio wp option get blogname --path ck-chat
+MyPet
+$ studio checkpoint restore 8ca47ce7 --path ck-chat && studio wp option get blogname --path ck-chat
+AgentChanged
+$ studio checkpoint restore 21cf4787 --path ck-chat && studio wp option get blogname --path ck-chat
+ck-chat
 
-$ studio code --json --path ck-one 'call site_import {"nameOrPath":"ck-target","importFile":"<worktree>/test-fixtures/backups/local-backup.zip"}'
-(tool_execution_end) Imported <worktree>/test-fixtures/backups/local-backup.zip into "Checkpoint Target".
+# C. The agent imports into the chat's site before changing anything: the prompt's checkpoint serves the import.
+$ curl -X POST <llm>/_next --data '[{"tool":"site_import","args":{"nameOrPath":"ck-first","importFile":"<worktree>/test-fixtures/backups/local-backup.zip"}},{"text":"Done."}]'
+$ studio code --json --path ck-first "Import my backup"
+(tool_execution_end) Imported <worktree>/test-fixtures/backups/local-backup.zip into "ck-first".
+$ studio checkpoint list --path ck-first --format json
+[{"id":"c6ba9b9b","createdAt":"2026-12-08T10:57:13.460Z","origin":{"kind":"prompt","prompt":"Import my backup","chatTitle":"Import my backup"},"frees":40273711}]
+$ studio wp option get blogname --path ck-first
+MyPet
+$ studio checkpoint restore c6ba9b9b --path ck-first && studio wp option get blogname --path ck-first
+ck-first
 
-$ studio checkpoint list --path ck-target --format json
-3bef0abf {'kind': 'import'}
-
-# One turn, in a chat with no site: the agent runs site_create "Agent Bakery", then site_import into it.
-$ curl -X POST <llm>/_next --data '[{"tool":"site_create","args":{"name":"Agent Bakery"}},{"tool":"site_import","args":{"nameOrPath":"Agent Bakery","importFile":"<worktree>/test-fixtures/backups/local-backup.zip"}},{"text":"Done."}]'
-$ studio code --json "Make a bakery site from my backup"
-(tool_execution_end) Imported <worktree>/test-fixtures/backups/local-backup.zip into "Agent Bakery".
-
-$ studio checkpoint list --path agent-bakery
-No checkpoints
+# B. In a chat with no site, the agent creates "Agent Cafe" and imports into it in the same turn.
+$ curl -X POST <llm>/_next --data '[{"tool":"site_create","args":{"name":"Agent Cafe"}},{"tool":"site_import","args":{"nameOrPath":"Agent Cafe","importFile":"<worktree>/test-fixtures/backups/local-backup.zip"}},{"text":"Done."}]'
+$ studio code --json "Make a cafe site from my backup"
+(tool_execution_end) Imported <worktree>/test-fixtures/backups/local-backup.zip into "Agent Cafe".
+$ studio checkpoint list --path agent-cafe --format json
+[{"id":"14ac6dc9","createdAt":"2026-12-08T10:57:31.461Z","origin":{"kind":"import"},"frees":40273705}]

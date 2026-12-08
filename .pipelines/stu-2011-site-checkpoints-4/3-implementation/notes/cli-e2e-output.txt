@@ -1,39 +1,11 @@
-[env] Building the CLI: the code changed since it was built.
-[env] Stopped studio ui and 1 site(s) of stu-2011-site-checkpoints-4-implementer for the build.
-[env] Started ~/.cache/rp-studio/b626d47c40/Studio/ck-one of stu-2011-site-checkpoints-4-implementer again.
-[env] Started studio ui of stu-2011-site-checkpoints-4-implementer again on http://localhost:11000/.
-[env] Built the CLI in 2 seconds.
+$ node .pipelines/bin/env.mjs test cli-e2e apps/cli/commands/checkpoint/tests/checkpoint.e2e.test.ts apps/cli/commands/tests/import.e2e.test.ts apps/cli/commands/tests/sync-interactive.e2e.test.ts apps/cli/commands/tests/ssh.e2e.test.ts --agent stu-2011-site-checkpoints-4-implementer
+# checkpoint.e2e (5 tests), import.e2e (7) and sync-interactive.e2e (3) pass; ssh.e2e (6) skips itself without an SSH key.
 
  RUN  v5.0.5 ~/code/studio/.worktrees/rp/stu-2011-site-checkpoints-4
 
- ✓ |cli| commands/tests/import.e2e.test.ts > CLI e2e: studio import > imports a Jetpack backup into a stopped site 9293ms
- ✓ |cli| commands/tests/import.e2e.test.ts > CLI e2e: studio import > imports a Local backup into a stopped site 7756ms
- ✓ |cli| commands/tests/import.e2e.test.ts > CLI e2e: studio import > imports a Playground backup into a stopped site 7214ms
- ✓ |cli| commands/tests/import.e2e.test.ts > CLI e2e: studio import > imports a All-in-One WP Migration backup into a stopped site 7598ms
- ✓ |cli| commands/tests/import.e2e.test.ts > CLI e2e: studio import > imports a backup over a Playground site with a randomized database path 9760ms
- ✓ |cli| commands/tests/import.e2e.test.ts > CLI e2e: studio import > saves a "Before import" checkpoint of the site first, none with --no-checkpoint, and stops when it can’t save one 8572ms
- ✓ |cli| commands/tests/import.e2e.test.ts > CLI e2e: studio import > imports a backup into a running site and restores it to running 9619ms
- ✓ |cli| commands/checkpoint/tests/checkpoint.e2e.test.ts > CLI e2e: studio checkpoint > saves a running site while it serves pages and WP-CLI writes, adding nothing to its folder, and restores it to a working site 9778ms
- ✓ |cli| commands/checkpoint/tests/checkpoint.e2e.test.ts > CLI e2e: studio checkpoint > restores a running site and lists a "Before restore" checkpoint that undoes it, without prompting outside a terminal 6870ms
- ✓ |cli| commands/checkpoint/tests/checkpoint.e2e.test.ts > CLI e2e: studio checkpoint > lists each checkpoint’s id, date, origin and what deleting it frees, under both command names 3150ms
- ✓ |cli| commands/checkpoint/tests/checkpoint.e2e.test.ts > CLI e2e: studio checkpoint > refuses a restore while an import holds the site, and an import while a restore does, naming each 7260ms
- ✓ |cli| commands/checkpoint/tests/checkpoint.e2e.test.ts > CLI e2e: studio checkpoint > saves nothing for a site switched to MySQL, and keeps its checkpoints listed and deletable but not restorable 4179ms
- ✓ |cli| commands/tests/sync-interactive.e2e.test.ts > CLI e2e: studio push and pull pickers > signs in, picks a site and the items to push 7154ms
- ✓ |cli| commands/tests/sync-interactive.e2e.test.ts > CLI e2e: studio push and pull pickers > picks the site to pull from among the account sites 9867ms
- ✓ |cli| commands/tests/sync-interactive.e2e.test.ts > CLI e2e: studio push and pull pickers > asks before pushing to the site the command names, and stops on the default answer 9715ms
- ✓ |cli| commands/site/tests/site-management.e2e.test.ts > CLI e2e: studio site management > editing a site > renames a site via site set --name 138ms
- ✓ |cli| commands/site/tests/site-management.e2e.test.ts > CLI e2e: studio site management > editing a site > changes the PHP version via site set --php 114ms
- ✓ |cli| commands/site/tests/site-management.e2e.test.ts > CLI e2e: studio site management > editing a site > updates the WordPress site title via wp option update blogname 1368ms
- ✓ |cli| commands/site/tests/site-management.e2e.test.ts > CLI e2e: studio site management > editing a site > keeps the wp-admin session across a settings save that restarts the site 3175ms
- ✓ |cli| commands/site/tests/site-management.e2e.test.ts > CLI e2e: studio site management > editing a site > applies a changed admin password to WordPress 1572ms
- ✓ |cli| commands/site/tests/site-management.e2e.test.ts > CLI e2e: studio site management > deleting a site > deletes a site but keeps its files with --no-files 2010ms
- ✓ |cli| commands/site/tests/site-management.e2e.test.ts > CLI e2e: studio site management > deleting a site > deletes a site and removes its directory 2075ms
- ✓ |cli| commands/site/tests/start-stop.e2e.test.ts > CLI e2e: studio site start/stop > starts a site 764ms
- ✓ |cli| commands/site/tests/start-stop.e2e.test.ts > CLI e2e: studio site start/stop > stops a site 185ms
- ✓ |cli| commands/site/tests/start-stop.e2e.test.ts > CLI e2e: studio site start/stop > starts a site whose plugin has a fatal error 601ms
 
- Test Files  5 passed (5)
-      Tests  25 passed (25)
-   Start at  18:33:30
-   Duration  136.44s (tests 100%)
+ Test Files  3 passed | 1 skipped (4)
+      Tests  15 passed | 6 skipped (21)
+   Start at  12:03:53
+   Duration  117.17s (tests 100%)
 
