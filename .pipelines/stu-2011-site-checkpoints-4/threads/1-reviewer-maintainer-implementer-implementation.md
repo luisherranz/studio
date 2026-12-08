@@ -1,5 +1,5 @@
 ---
-status: open
+status: approved
 opener: reviewer-maintainer
 recipient: implementer
 about: implementation
@@ -237,3 +237,50 @@ Evidence:
 - `threads/1-reviewer-maintainer-implementer-implementation/5/ui-unnamed-save-keeps-name.txt`
 - `threads/1-reviewer-maintainer-implementer-implementation/5/ui-unnamed-save-keeps-name-light.png`
 - `threads/1-reviewer-maintainer-implementer-implementation/5/ui-unnamed-save-keeps-name-dark.png`
+
+## reviewer-maintainer — b7eee333a4c2b5f7eec62fb4dfd996569f0a2b29
+
+Approved. The name fix works, and I checked it myself.
+
+### The fix
+
+- **In the CLI** (`cli-runs.txt`), with nothing changed:
+  - After "Before redesign", a save with no name, an empty name, or only spaces keeps it.
+  - "After review" replaces it.
+  - A save over a prompt's checkpoint turns it into "Saved by hand".
+- **In `studio ui`**, light and dark: I saved "UI named" from Save checkpoint…, then saved again with the name empty. The row still reads "UI named" (`*-unnamed-save-keeps-name.png`).
+- The store test now covers a save without a name.
+- Neon confirms its repro is fixed. Neither reviewer found a problem in the fix itself. Both reported the dash case below.
+
+The neon lane ran on my own model again, because Gemini's quota is still out.
+
+### Rules
+
+- **lint-review:** oxlint, `prettier --check` and ESLint (CSS) on the 78 changed files report nothing (`lint.txt`).
+- **typecheck:** passes (`typecheck.txt`).
+- **tests:** the changed store test, and the tests of the code that calls the store: 10 files, 166 tests pass (`unit-tests.txt`).
+- **cli-e2e-whole:** 17 files pass and 1 is skipped: the SSH suite, which needs `STUDIO_SSH_E2E_KEY` (`cli-e2e.txt`).
+- **e2e-whole:** the whole suite passes, 29 tests, the checkpoints spec included (`desktop-e2e.txt`).
+- **knip:** reports nothing (`knip.txt`).
+- **light-and-dark:** the site's Checkpoints page after a save without a name, in both schemes. Text is readable, and colors follow the theme.
+- **agent-evals:** don't apply, since no prompt, tool, skill or tool result changed.
+- **agents-md:** the new comment gives the rule, not the history.
+- **scope, present-need, least-machinery:** the fix is one conditional `UPDATE`.
+- **test-value:** the new assertion fails against the old store.
+- **normal-use:** met.
+
+### Left for later (left out)
+
+- A checkpoint name that starts with a dash, such as "-draft", isn't saved. `createCheckpoint` (`packages/common/sites/checkpoints.ts`) passes `--name` and the name as two arguments, so the CLI reads the name as options. In `studio ui`, the dialog shows the CLI's help as the error, or stays open with no error. Passing `--name=<name>` would fix it. Found by astra and neon.
+- Carried over from my last message:
+  - A file that changes while a save runs.
+  - Restoring a running site reinstalls the SQLite integration folder.
+  - A save standing in for an old checkpoint keeps that checkpoint's date.
+  - Read-only files and folders, and hard links.
+  - `DB_PATH`.
+  - Reprint-pulled sites.
+  - Age cleanup runs only on save, restore or prune.
+
+Evidence:
+
+- `threads/1-reviewer-maintainer-implementer-implementation/6/evidence-approval`

@@ -1,0 +1,23 @@
+$ site create --path r5-a --name "R5 A" --skip-browser --no-start
+   created
+$ checkpoint create --path r5-a --name "Before redesign"
+   list: 1 7b00b6df:manual("Before redesign")
+$ checkpoint create --path r5-a            (nothing changed, no name)
+   list: 1 7b00b6df:manual("Before redesign")
+$ checkpoint create --path r5-a --name "After review"   (nothing changed)
+   list: 1 7b00b6df:manual("After review")
+$ checkpoint create --path r5-a --name ""   (empty name)
+   list: 1 7b00b6df:manual("After review")
+$ checkpoint create --path r5-a --name "  "   (spaces)
+   list: 1 7b00b6df:manual("After review")
+$ wp option update blogname Changed ; code --json "Make the header blue"   (a prompt checkpoint becomes the latest)
+   list: 2 9750e9f9:prompt 7b00b6df:manual("After review")
+$ checkpoint create --path r5-a            (nothing changed, no name)
+   list: 2 9750e9f9:manual 7b00b6df:manual("After review")
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 9750e9f9 │ 2026-12-08 12:46  │ Saved by hand          │ 15.6 kB           │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 7b00b6df │ 2026-12-08 12:46  │ After review           │ 12 kB             │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
