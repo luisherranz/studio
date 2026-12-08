@@ -1,0 +1,19 @@
+# My own WordPress Studio, the CLI from this worktree at 984365244.
+$ studio site create --name ck-rename --path ck-rename --skip-browser
+WordPress server started
+$ studio checkpoint create --name "Before redesign" --path ck-rename
+Checkpoint 84f5a3cd saved
+$ studio checkpoint list --path ck-rename
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 84f5a3cd │ 2026-12-08 12:37  │ Before redesign        │ 38.4 MB           │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘
+$ studio checkpoint create --path ck-rename   # nothing changed, no name
+Checkpoint 84f5a3cd saved
+$ studio checkpoint list --path ck-rename
+┌──────────┬───────────────────┬────────────────────────┬───────────────────┐
+│ ID       │ Date              │ Origin                 │ Deleting it frees │
+├──────────┼───────────────────┼────────────────────────┼───────────────────┤
+│ 84f5a3cd │ 2026-12-08 12:37  │ Saved by hand          │ 38.4 MB           │
+└──────────┴───────────────────┴────────────────────────┴───────────────────┘

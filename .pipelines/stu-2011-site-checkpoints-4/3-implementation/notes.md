@@ -1,5 +1,5 @@
 ---
-status: done
+status: in-progress
 ---
 
 # Implementation notes
@@ -23,7 +23,7 @@ status: done
 
 ## Remaining
 
-- None.
+- A manual save with no name on a site unchanged since a named manual checkpoint replaces that name with "Saved by hand" (observed with the CLI on `ck-rename`). spec-requirement-35 and design-doc-decision-11 ask for it as written; the reviewer asks to keep the name. Asked the spec's owner to keep a manual checkpoint's name when the save it serves gives none. If the spec changes: in the store's serving branch, set the origin for a manual save with a name, and for one with no name only when the latest checkpoint isn't manual; add the case to the "makes the latest checkpoint manual" store test; then answer the reviewer.
 
 ## Decisions
 
