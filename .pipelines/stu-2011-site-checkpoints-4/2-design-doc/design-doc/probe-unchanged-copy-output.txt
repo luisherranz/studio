@@ -1,0 +1,15 @@
+# node .pipelines/stu-2011-site-checkpoints-4/2-design-doc/design-doc/probe-unchanged-copy.mjs <scratch dir>  (SQLite 3.54.1)
+{
+  "node": "v26.14.0",
+  "unchangedWal": {
+    "identical": true
+  },
+  "walThenRollback": {
+    "differingPages": [
+      1
+    ]
+  },
+  "walThenRollbackThenWal": {
+    "identical": true
+  }
+}

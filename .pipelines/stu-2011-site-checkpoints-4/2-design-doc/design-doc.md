@@ -2,56 +2,57 @@
 
 ## Overview
 
-A Studio Code prompt, a pull or an import changes a local site's files and database for good. A checkpoint saves the site's whole folder, database included, outside that folder, so the site can go back to it later. WordPress Studio saves one at the start of every prompt, before a pull or an import into an existing site, before every restore, and when the user asks. The app and the CLI list, restore, delete and clean them up. Three demands of the spec shape the design. A save with no change adds nothing. A few changed database rows add kilobytes, not a copy of the database. A running site keeps serving while a checkpoint is saved.
+A Studio Code prompt, a pull or an import changes a local site's files and database for good. A checkpoint saves the site's whole folder, database included, outside that folder, so the site can go back to it later. WordPress Studio saves one at the start of every prompt, before every pull or import, before every restore, and when the user asks. The app and the CLI list, restore, delete and clean them up. Three demands of the spec shape the design. A save on a site unchanged since its most recent checkpoint adds no checkpoint, and that one serves instead. A few changed database rows add kilobytes, not a copy of the database. A running site keeps serving while a checkpoint is saved.
 
-The CLI owns checkpoints. Each site has one SQLite file in Studio's config folder. The file keeps every version of every path in the site folder, each marked with the range of checkpoints that hold it, and the file contents as chunks keyed by their hash. A save compares the folder with what the latest checkpoint holds and stores only the difference. It copies the database with SQLite's backup API first, so a running site keeps serving and a few changed rows change a few chunks. Restore, delete, cleanup, and what each checkpoint frees are each a query over that file. The `studio checkpoint` commands, the Studio Code turn, and the pull and import commands call the store in process. The Desktop app and `studio ui` run those commands through a shared `@studio/common` module, as they do for previews. Studio Cloud shows checkpoint controls only when its server reports it has them. The app adds a Checkpoints section to each site's settings, "Save checkpoint…" to the site menu, "Restore to before this" on user messages, and a Checkpoints group in App settings → Usage.
+The CLI owns checkpoints. Each site has one SQLite file in Studio's config folder. The file keeps every version of every path in the site folder, each marked with the range of checkpoints that hold it, and the file contents as chunks keyed by their hash. A save compares the folder with what the most recent checkpoint holds and stores only the difference; when there is none, it adds nothing and returns that checkpoint. It copies the database with SQLite's backup API first, so a running site keeps serving and a few changed rows change a few chunks. Restore, delete, cleanup, and what each checkpoint frees are each a query over that file. The `studio checkpoint` commands, the Studio Code turn, and the pull and import commands call the store in process, and every surface runs pulls and imports through those commands. The Desktop app and `studio ui` run the checkpoint commands through a shared `@studio/common` module, as they do for previews. Studio Cloud shows checkpoint controls only when its server reports it has them. The app adds a Checkpoints section to each site's settings, "Save checkpoint…" to the site menu, "Restore to before this" on user messages, and a Checkpoints group in App settings → Usage.
 
 ## Architecture
 
 New components:
 
-- **Checkpoint store** (`apps/cli/lib/checkpoints`): the only code that reads or writes a store. It saves a site, lists its checkpoints with what deleting each one frees, writes a checkpoint back into the folder, deletes checkpoints, cleans them up by age and storage cap, and says whether a site gets automatic checkpoints. It holds no site operation; its callers hold the one they need.
+- **Checkpoint store** (`apps/cli/lib/checkpoints`): the only code that reads or writes a store. It saves a site, or finds it unchanged and returns its most recent checkpoint. It lists a site's checkpoints with what deleting each one frees, writes a checkpoint back into the folder, deletes checkpoints, cleans them up by age and storage cap, and says whether a site gets automatic checkpoints. It holds no site operation; its callers hold the one they need.
 - **`checkpoint` command group** (`apps/cli/commands/checkpoint/`): `create`, `list`, `restore`, `delete`, `prune`.
 - **Shared checkpoint module** (`packages/common/sites/checkpoints.ts`): the checkpoint schema as the commands report it, and functions that run the commands through an `ExecuteCliCommand`, as `sites/snapshots.ts` does for previews. It also holds the functions that treat store folders as wholes: the space they use, removing one site's store, and removing every store.
 - **Checkpoints UI** (`apps/ui/src/features/checkpoints/`, with its queries in `data/queries/`): the site's Checkpoints section, the save dialog, the confirmations, the Usage group and the storage-cap notice.
 
 Modified components:
 
-- The Studio Code turn (`apps/cli/commands/ai/index.ts`) saves the prompt's checkpoint, records it on the prompt's session entry, and gives the agent a host whose pull and import skip their own checkpoint for that site and for a site the agent created in the turn.
-- `import`, `pull` and `pull-archive` save "Before import" or "Before pull", and take a hidden `--no-checkpoint`.
+- The Studio Code turn (`apps/cli/commands/ai/index.ts`) saves the prompt's checkpoint and records it on the prompt's session entry.
+- `import`, `pull` and `pull-archive` save "Before import" or "Before pull".
 - `site delete` removes the site's store. `apps/cli/index.ts` registers the `checkpoint` group at the top level and under the hidden `site` group.
 - Site operations gain a `restore` kind and its labels.
 - The config gains optional fields: `preferences` gains the app settings and the cap notice, and the site record and `siteDetailsSchema` gain the per-site setting. They are written through `user-preferences.ts` and `sites/metadata.ts`.
 - `StudioUserPromptData` gains the checkpoint reference and the save failure.
 - The `ipc`, `local` and fake connectors, the IPC handlers and preload, the `apps/local` routes, and the server's `/version` capabilities.
-- The site settings sections, App settings → Usage (shown when signed out), the site menu, the user message, and the Add site flow.
+- The site settings sections, App settings → Usage (shown when signed out), the site menu, and the user message.
 
 Untouched, but relevant:
 
 - The agent's tools, system prompt and skills don't change, so no eval changes. The agent reaches checkpoints only through `studio checkpoint` in its shell.
+- The agent hosts' pull and import (`apps/cli/ai/host.ts`), which the Studio Code turn and `studio mcp` share, and the Add site flow. They run the `import` and `pull` commands as they do today, so the checkpoint those commands save covers them.
 - Export and push read only the site folder, which checkpoints never write to.
 - Archiving and deleting a chat don't touch checkpoints.
 
 Data flow:
 
-- Prompt: app or terminal → `runAgentTurn` → checkpoint store (in process) → `studio.user_prompt` entry with the checkpoint → agent.
-- Pull or import: app, terminal or `studio mcp` → `import`/`pull` command → checkpoint store (in process) → the pull or import. The turn's agent → turn host → the same command, with the checkpoint skipped for the site the prompt's checkpoint holds and for a site the agent created in the turn.
+- Prompt: app or terminal → `runAgentTurn` → checkpoint store (in process) → `studio.user_prompt` entry with the checkpoint, new or the most recent one serving → agent.
+- Pull or import: app (Add site flow included), terminal, `studio mcp`, or the turn's agent → `import`/`pull` command → checkpoint store (in process) → the pull or import.
 - App action: `apps/ui` → connector → IPC handler or `apps/local` route → `@studio/common/sites/checkpoints.ts` → `studio checkpoint …` → checkpoint store. Three actions don't run a command. "Delete all", "Clear all" and the storage total act on store folders directly through the same shared module, and the per-site setting goes through `sites/metadata.ts`.
 
 ## Decisions
 
-Claims cite the code at `cb038875`, before this change.
+Claims cite the code at `cb038875`, before this change, unless they name a probe.
 
 design-doc-decision-1: One SQLite file per site keeps each path's versions, marked with the checkpoints that hold them
 
 **Serves:** spec-requirement-1, spec-requirement-19, spec-requirement-20, spec-requirement-22, spec-requirement-23, spec-requirement-24
 **Decision:** Each site's checkpoints live in one SQLite file in `<config dir>/checkpoints/<site-id>/`. A new `well-known-paths` helper names that folder. The file holds:
 
-- **Checkpoints:** id, time and origin, in the order they were saved.
+- **Checkpoints:** id, time and origin, in the order they were saved, and when each last served a save (design-doc-decision-11).
 - **Versions:** one row per version of a path in the site folder. A row holds the path's kind (file, folder or symlink), its mode, and its symlink target or its content's chunk hashes. It also holds the range of checkpoints that have this version: the first that has it, and the first that no longer does, which is empty while the latest checkpoint has it. A checkpoint holds exactly the versions whose range includes it. Symlinks are stored as links and not followed.
 - **Chunks:** file contents in fixed-size pieces, keyed by hash, each stored once.
 
-A save compares the folder with the versions the latest checkpoint holds. It leaves an unchanged path alone and ends the version of a changed or removed one. It adds a version for a new or changed path, storing only the chunks the store doesn't already have. A save with nothing changed therefore adds only its checkpoint row, and a change adds about its own size. A save writes nothing into the site folder.
+A save compares the folder with the versions the most recent checkpoint holds. It leaves an unchanged path alone and ends the version of a changed or removed one. It adds a version for a new or changed path, storing only the chunks the store doesn't already have. A change therefore adds about its own size, and a save that finds nothing changed adds nothing (design-doc-decision-11). A save writes nothing into the site folder.
 
 Restoring a checkpoint reads the versions it holds. Deleting one also removes the versions and chunks no remaining checkpoint uses, and the store gives that space back to the disk. A checkpoint frees what only it holds, and the list reports that.
 
@@ -74,7 +75,7 @@ A save is one transaction: a checkpoint is either complete or absent, and two sa
 **Claims:**
 - observed: WordPress core is 3,783 files, 110.1 MB, in 468 folders, hashed in 570 ms cold and 98 ms warm (ran `2-design-doc/design-doc/probe-hash-wordpress.mjs`, output in `2-design-doc/design-doc/probe-hash-wordpress-output.txt`).
 - observed: `node:sqlite` is already a runtime dependency of the CLI (read `apps/cli/lib/static-export.ts:114`, `apps/cli/lib/site-versions.ts:105`). Studio already keeps per-site data in its config folder and removes it in `site delete` (read `apps/cli/lib/site-versions.ts:41-42`, `apps/cli/commands/site/delete.ts:441-450`).
-- assumed: no change adds no data, a few-kilobyte change adds kilobytes, and deleting any checkpoint leaves every other one restoring exactly (store tests, Verification).
+- assumed: a few-kilobyte change adds kilobytes, and deleting any checkpoint leaves every other one restoring exactly (store tests, Verification).
 
 design-doc-decision-2: Copy the database with SQLite's backup API and store the copy as the database file's content
 
@@ -110,19 +111,20 @@ design-doc-decision-3: The CLI owns checkpoints through a `checkpoint` command g
 
 design-doc-decision-4: What a save requires, and the cleanup after it
 
-**Serves:** spec-requirement-2, spec-requirement-12, spec-requirement-13, spec-requirement-14, spec-requirement-16, spec-requirement-17, spec-requirement-18, spec-requirement-30
+**Serves:** spec-requirement-2, spec-requirement-12, spec-requirement-13, spec-requirement-14, spec-requirement-16, spec-requirement-17, spec-requirement-18, spec-requirement-30, spec-requirement-34
 **Decision:**
 - A save holds no site operation and never stops the site.
 - Automatic checkpoints are the prompt, pull and import ones. They are saved only when checkpoints are on for the site and it isn't a MySQL site. On is the site's setting when it has one, and otherwise the app's, which defaults to on.
 - A MySQL site is one Studio skips SQLite setup for (`needsSqliteSetup` is false). A manual save or a "Before restore" save on it fails with "MySQL sites aren't supported yet" and saves nothing.
-- After every save, in the same process, and on `prune`, the store cleans up that site:
-  - It deletes automatic checkpoints older than the retention setting: 30 days by default, none for Forever.
-  - While the store is larger than 5 GB, it deletes the oldest automatic checkpoint other than the one just saved.
+- After every save, served ones included, in the same process, and on `prune`, the store cleans up that site:
+  - It deletes each checkpoint that isn't manual and whose age passes the retention setting: 30 days by default, none for Forever. Age counts from the later of when the checkpoint was saved and when it last served a save (design-doc-decision-11).
+  - While the store is larger than 5 GB, it deletes the oldest checkpoint that is neither manual nor the site's most recent.
   - It never deletes a manual checkpoint.
 - The first time the cap deletes anything, the CLI records that site's name in `preferences`. It does so only when no notice is recorded yet, so the notice is written once. The app shows it once and marks it shown (design-doc-decision-10).
 
 **Alternatives:**
 - Holding a site operation while saving. A prompt sent while its site starts would then lose its checkpoint to "busy".
+- Sparing only the checkpoint a save just added. A served save adds none, and `prune` adds none, so the cap could delete the checkpoint the latest prompt restores (spec-requirement-18).
 - A timer that cleans up. The spec asks for cleanup no later than the next save or `prune`.
 - A CLI event for the cap notice. An app that isn't open would miss it, and the app already rereads preferences on mount and on focus.
 
@@ -134,14 +136,14 @@ design-doc-decision-4: What a save requires, and the cleanup after it
 
 design-doc-decision-5: Restore holds the site, saves "Before restore", and rewrites the folder exactly
 
-**Serves:** spec-requirement-1, spec-requirement-2, spec-requirement-3, spec-requirement-31, spec-requirement-33, spec-exclusion-3
+**Serves:** spec-requirement-1, spec-requirement-2, spec-requirement-3, spec-requirement-31, spec-requirement-33, spec-requirement-34, spec-exclusion-3
 **Decision:** `checkpoint restore <id>` holds the site under a new `restore` operation kind, whose labels name a restore. It refuses to start while another operation holds the site, and while it runs other operations are refused, both with the existing busy message. Under the operation:
 
-- It saves a "Before restore" checkpoint before it touches the site, whatever the on/off setting. When that save fails, as it does on a MySQL site, the command fails and the site is unchanged.
+- It saves a "Before restore" checkpoint before it touches the site, whatever the on/off setting. On a site unchanged since its most recent checkpoint, that one serves instead (design-doc-decision-11). When the save fails, as it does on a MySQL site, the command fails and the site is unchanged.
 - It makes the folder hold exactly the checkpoint's entries: contents, modes, empty folders and symlinks. Anything else is removed.
 - It rewrites the folder only while the site is stopped. A site that was running is started again afterward, prepared as `import` prepares it, even when the rewrite fails.
 
-It reports the "Before restore" checkpoint. It leaves Studio's settings for the site untouched: name, PHP, domain, HTTPS and connections.
+It reports the checkpoint that undoes it: the "Before restore" one, or the most recent one that served. It leaves Studio's settings for the site untouched: name, PHP, domain, HTTPS and connections.
 **Alternatives:**
 - Holding the site under `import`, as pull does. A pull refused during a restore would then name an import, and spec-requirement-31 asks for the operation in progress.
 - Restoring under the running server. PHP would keep serving from a database that is being replaced.
@@ -151,10 +153,10 @@ It reports the "Before restore" checkpoint. It leaves Studio's settings for the 
 
 design-doc-decision-6: The turn saves the prompt's checkpoint and records it on the prompt's entry
 
-**Serves:** spec-requirement-5, spec-requirement-6, spec-requirement-7, spec-requirement-9, spec-requirement-21, spec-exclusion-4
-**Decision:** `runAgentTurn` saves a checkpoint of the chat's site when that site is local, not remote, and has automatic checkpoints on. It saves before it records the prompt's `studio.user_prompt` entry and before the agent starts. The checkpoint's origin records the displayed prompt and the chat's title at that moment: the title the user gave it, or else its first prompt.
+**Serves:** spec-requirement-5, spec-requirement-6, spec-requirement-7, spec-requirement-9, spec-requirement-21, spec-requirement-34, spec-exclusion-4
+**Decision:** `runAgentTurn` saves a checkpoint of the chat's site when that site is local, not remote, and has automatic checkpoints on. It saves before it records the prompt's `studio.user_prompt` entry and before the agent starts. A new checkpoint's origin records the displayed prompt and the chat's title at that moment: the title the user gave it, or else its first prompt.
 
-The entry records `checkpoint: { siteId, id }`, or `checkpointError` with the reason when the save failed. On a failure the turn still runs, and a terminal chat prints a line saying no checkpoint was saved.
+The entry records `checkpoint: { siteId, id }` with the checkpoint the save returns, or `checkpointError` with the reason when the save failed. On a site unchanged since its most recent checkpoint, the save returns that one (design-doc-decision-11). The entry then records it like any other, with no note, so two prompts can share one checkpoint. On a failure the turn still runs, and a terminal chat prints a line saying no checkpoint was saved.
 
 Every prompt and every queued prompt starts in `runAgentTurn`, from the app or a terminal. Steered messages and answers to the agent's questions are recorded inside a running turn, so they save none. Because the checkpoint carries its own prompt and title, archiving or deleting the chat leaves its row intact.
 **Alternatives:**
@@ -166,34 +168,23 @@ Every prompt and every queued prompt starts in `runAgentTurn`, from the app or a
 **Trade-offs:** a chat renamed later still shows the old title on its checkpoints. A prompt starts only after its checkpoint is saved, which takes seconds on a site's first checkpoint.
 **Claims:** observed: one function runs every turn on both paths. It refreshes the site record, then records the prompt's entry, then starts the agent (read `apps/cli/commands/ai/index.ts:614-713`). Steers are recorded inside the running turn with `source: 'steer'` (read `index.ts:722-753`), and answers too (read `index.ts:596-609`). The entry already carries `inputId` (read `index.ts:688-698`). The terminal adapter has `showInfo` (read `apps/cli/ai/output-adapter.ts:31`). The app shows a chat's title, or else its first prompt (read `apps/ui/src/features/chats/session-view/session-chat-actions.tsx:4-7`), and the config keeps the title the user gave (read `packages/common/lib/config/schema.ts:143-145`).
 
-design-doc-decision-7: "Before pull" and "Before import" inside the commands, skipped only for a site the prompt's checkpoint holds or a site just created
+design-doc-decision-7: "Before pull" and "Before import" inside the commands, for every surface
 
-**Serves:** spec-requirement-6, spec-requirement-10, spec-requirement-11, spec-requirement-13
+**Serves:** spec-requirement-6, spec-requirement-10, spec-requirement-13
 **Decision:**
-- The `import`, Reprint `pull` and archive `pull` commands save "Before import" or "Before pull" first thing under their `import` operation, before they stop or write the site. They do so only when the run will change the site, not on `--dry-run`.
+- The `import`, Reprint `pull` and archive `pull` commands save "Before import" or "Before pull" first thing under their `import` operation, before they stop or write the site. They do so whenever the run will change the site, not on `--dry-run`, and take no option that skips it. On a site unchanged since its most recent checkpoint, that one serves instead (design-doc-decision-11).
 - When that save fails, the command fails and the site is unchanged. When automatic checkpoints are off or the site is MySQL, the command runs as today.
-- Each `runCommand` takes an option that skips this checkpoint, which the yargs builders expose as the hidden `--no-checkpoint`.
-- `studio mcp` uses `cliAgentHost` as it is, so the agent's pull and import always save the checkpoint.
-- The host the Studio Code turn builds passes the skip option for two targets only:
-  - the site this turn's prompt saved a checkpoint of (design-doc-decision-6), which already holds it;
-  - a site the agent created through that host earlier in this turn, which holds nothing of the user's.
-
-  Both are facts of the current turn, since a terminal chat runs all its turns through one host. Any other target runs as it does through `studio mcp`: it saves its own checkpoint, or the pull or import stops. That includes the chat's site when its prompt saved no checkpoint, and every site in a chat with no local site.
-- The Add site flow passes the skip option through `importSiteFromBackup` and `pullSite`.
+- Every surface reaches that save by running the commands as it does today: the Desktop app and `studio ui`, their Add site flow included; `studio import` and `studio pull`; and the agent hosts' import and pull, which `studio mcp` and the Studio Code turn share. A pull or an import the agent runs during a turn therefore saves its checkpoint into any site, the chat's own and one it created in that turn included.
 
 **Alternatives:**
-- Skipping every pull and import the turn's agent runs. A site other than the prompt's would be overwritten with nothing to restore it from, which fails spec-requirement-10.
-- Skipping for the chat's current site. Creating a site moves the chat to it during the turn, and a prompt whose checkpoint failed holds nothing. The site the prompt's checkpoint holds is what the exemption rests on.
-- Telling a new site from its record. Its record doesn't say whether it was just created.
-- Reusing `--suppress-tracks-event`, which the Add site import already passes. A flag named for analytics would gain a second meaning.
-- A process-wide "inside a turn" flag that the commands read. It is hidden state.
-- Saving in each caller instead of the commands. Every surface would repeat it.
+- Skipping the checkpoint, through an option the turn's host and the Add site flow pass, for the site the prompt's checkpoint holds and for a site just created. `0-intent/constraint-1.md` drops the skipping. A pull at the start of a turn into the prompt's site already adds nothing, since the site is unchanged since the prompt's checkpoint.
+- That option as a hidden `--no-checkpoint`, for scripts. No surface would pass it (Left out).
+- Saving in each caller instead of the commands. Every surface would repeat it, and AGENTS.md's "One Implementation Per Site Operation" puts what an operation does in its command.
 
-**Trade-offs:** the skip option is threaded through the connector, IPC, the route and the shared functions for the Add site flow.
+**Trade-offs:** a site the Add site flow or the agent has just created gets a checkpoint of its empty WordPress before the import or pull fills it. As the site's first checkpoint, it stores WordPress core whole, and the import or pull waits for it (design-doc-decision-1). The site's later checkpoints share that data.
 **Claims:**
-- observed: pull and import hold the site under `import` (read `apps/cli/commands/import.ts:285-287`, `apps/cli/commands/pull.ts:429`, `apps/cli/commands/pull-archive.ts:293`). Pull has `--dry-run` (read `apps/cli/commands/pull.command.ts:61`). The host's import and pull call the commands' `runCommand` (read `apps/cli/ai/host.ts:159-160`, `apps/cli/ai/host.ts:220-235`). The Add site flow creates the site, then imports with `suppressTracksEvent` or pulls (read `apps/ui/src/features/sites/add-site-dialog/import-panel.tsx:99-127`, `connect-site.ts:143-149`).
-- observed: the turn builds its host once per `studio code` process by spreading `cliAgentHost`, and every turn of a terminal chat runs with it (read `apps/cli/commands/ai/index.ts:194-233`, turns started at `873`, `903`, `1079` and `1097`). `studio mcp` uses `cliAgentHost` itself (read `apps/cli/ai/runtimes/mcp/index.ts:275`).
-- observed: `site_import` and `site_pull` take any local site by name or path (read `packages/agent/node/tools/import-site.ts:10`, `pull-site.ts:14`). `site_create` creates the site through the host, then moves the chat to it (read `packages/agent/node/tools/create-site.ts:22-31`, `apps/cli/commands/ai/index.ts:207-217`). The `edit-manage-remote-site` skill tells the agent to create a local site and then pull into it (read `packages/agent/node/skills/edit-manage-remote-site/SKILL.md:9`).
+- observed: pull and import hold the site under `import` (read `apps/cli/commands/import.ts:285-287`, `apps/cli/commands/pull.ts:429`, `apps/cli/commands/pull-archive.ts:293`). Pull has `--dry-run` (read `apps/cli/commands/pull.command.ts:61`). The host's import and pull call the commands' `runCommand` (read `apps/cli/ai/host.ts:159-160`, `apps/cli/ai/host.ts:220-235`). The Add site flow creates the site, then imports or pulls (read `apps/ui/src/features/sites/add-site-dialog/import-panel.tsx:99-127`, `connect-site.ts:143-149`).
+- observed: the turn builds its host by spreading `cliAgentHost` (read `apps/cli/commands/ai/index.ts:194-233`), and `studio mcp` uses `cliAgentHost` itself (read `apps/cli/ai/runtimes/mcp/index.ts:275`). `site_import` and `site_pull` take any local site by name or path (read `packages/agent/node/tools/import-site.ts:10`, `pull-site.ts:14`).
 
 design-doc-decision-8: The settings are optional config fields, shaped like the admin-bar setting
 
@@ -241,7 +232,7 @@ design-doc-decision-10: Where the app shows checkpoints
   - that checkpoint is in its site's list;
   - the chat's agent isn't running, by the run state the session view already has.
 
-  The action shows on every such message, not only the last in its group. When a run ends, the action reflects the site's current list. A message whose entry has `checkpointError` shows a note that no checkpoint was saved for it.
+  The action shows on every such message, not only the last in its group, and on each message one checkpoint serves (design-doc-decision-11). When a run ends, the action reflects the site's current list. A message whose entry has `checkpointError` shows a note that no checkpoint was saved for it.
 - **Confirmations.** Restore, Delete, "Delete all" and "Clear all" confirm in an alert dialog. The restore confirmation says that everything changed since is undone, Site Editor and wp-admin changes included, and that the current state is saved first.
 - **App settings.** App settings → Usage gains a Checkpoints group: the on/off switch, "Keep checkpoints for", the space all checkpoints use, and "Clear all". Usage shows, and its link opens it, when the user is signed out, with only this group; everything else there still needs a sign-in.
 - **Cap notice.** When preferences hold a cap notice not yet shown, the app shows a toast naming the site and records it as shown.
@@ -254,18 +245,43 @@ design-doc-decision-10: Where the app shows checkpoints
 **Trade-offs:** none.
 **Claims:** observed: the router has one site route, its home (read `apps/ui/src/router/router.tsx:12-20`), and a site's destinations are sections of the settings dialog (read `apps/ui/src/data/settings-sections.ts:501-623`). The site menu opens site settings (read `apps/ui/src/features/sites/site-menu/index.tsx:338-341`). User messages show their actions only on the last message in their group (read `apps/ui/src/features/chats/session-view/conversation/index.tsx:223-248`, `message/index.tsx:209`). Usage is filtered out, and its link redirected, when signed out (read `apps/ui/src/data/settings-sections.ts:498`, `apps/ui/src/features/settings/settings-dialog/index.tsx:256-260`). The settings README asks to group controls people change together (read `apps/ui/src/features/settings/README.md`). Toasts go through `data/app-messages.ts` (read `apps/ui/src/features/notifications/README.md`).
 
+design-doc-decision-11: A save on a site unchanged since its most recent checkpoint adds nothing, and that checkpoint serves it
+
+**Serves:** spec-requirement-3, spec-requirement-5, spec-requirement-7, spec-requirement-10, spec-requirement-12, spec-requirement-16, spec-requirement-19, spec-requirement-34, spec-requirement-35
+**Decision:**
+- Every save, for a prompt, a pull, an import, a restore or by hand, is the store's one save. It compares the folder, and the database's copy, path by path with the site's most recent checkpoint, as design-doc-decision-1's save already does. A path matches when its kind, mode, link target and content are the same.
+- When every path matches, the save adds no checkpoint, version or chunk. It returns the most recent checkpoint, which serves the save. Otherwise it adds a checkpoint and returns it.
+- Callers act the same either way. The turn records the returned checkpoint on the prompt's entry. Pull, import and restore go ahead. `create` and `restore` report it.
+- A serving checkpoint keeps its date and its origin, with one exception. When it serves a manual save, its origin becomes that save's: manual, with the name given. No cleanup then deletes it.
+- The store records when a checkpoint last served a save, and age cleanup counts from then (design-doc-decision-4).
+- Only the most recent checkpoint is compared, not the one the site was last restored to.
+
+**Alternatives:**
+- Adding a checkpoint row on every save, sharing all its data with the previous one. `0-intent/constraint-2.md` and spec-requirement-19 rule it out.
+- Moving the serving checkpoint's date to the moment it served, so that age cleanup needs no other record. The row of a prompt would then show the date of a later prompt, while the list shows when each checkpoint was saved (spec-requirement-20).
+- Telling callers whether the save added a checkpoint. No caller acts on it: a served prompt shows no notice (spec-requirement-34), and pull, import and restore go ahead either way.
+- Each caller comparing before it saves. Every caller would repeat the comparison the save already makes.
+
+**Trade-offs:**
+- A save on an unchanged site still reads and hashes every file, as any save does.
+- Writes WordPress makes by itself between saves, such as the one a page load makes when it starts cron, make the site changed. The next save then adds a small checkpoint (Risks).
+- A manual save on an unchanged site replaces the origin of the checkpoint it names. That row shows the name rather than the prompt or "Before pull" it was saved for. A message that checkpoint serves still offers it.
+
+**Claims:**
+- observed: two `backup()` copies of an unchanged database are identical, and a change of the database's journal mode between them changes its first page only (ran `2-design-doc/design-doc/probe-unchanged-copy.mjs`, output in `2-design-doc/design-doc/probe-unchanged-copy-output.txt`; the unchanged copy in `2-design-doc/design-doc/probe-sqlite-pages-output.txt` has 0 new pages).
+- observed: when a cron event is due, a page load starts cron and writes the `doing_cron` transient (read `wp-files/latest/wordpress/wp-includes/cron.php:899-959`, `1020-1030`).
+- assumed: a save on an unchanged site adds no checkpoint and leaves the store's size unchanged, a manual one names the most recent checkpoint, and a checkpoint that served a save outlives age cleanup for the retention counted from then (store tests, Verification).
+
 ## Interfaces
 
 CLI (`--path` selects the site; `studio site checkpoint …` runs the same):
 
 ```
-studio checkpoint create [--name <name>]       reports the checkpoint
+studio checkpoint create [--name <name>]       reports the checkpoint: new, or the most recent one made manual
 studio checkpoint list [--format table|json]   reports and prints the checkpoints, newest first
-studio checkpoint restore <id>                 confirms in a terminal; reports the "Before restore" checkpoint
+studio checkpoint restore <id>                 confirms in a terminal; reports the checkpoint that undoes it
 studio checkpoint delete <id>                  confirms in a terminal; reports the deleted id
 studio checkpoint prune                        reports the checkpoints it deleted
-studio import … --no-checkpoint                hidden
-studio pull … --no-checkpoint                  hidden
 ```
 
 A checkpoint, as every command reports it (zod schema in `packages/common/sites/checkpoints.ts`):
@@ -273,7 +289,7 @@ A checkpoint, as every command reports it (zod schema in `packages/common/sites/
 ```ts
 type Checkpoint = {
 	id: string; // never reused for the site
-	createdAt: string; // ISO 8601
+	createdAt: string; // ISO 8601, when it was saved; serving a later save leaves it
 	origin:
 		| { kind: 'prompt'; prompt: string; chatTitle: string }
 		| { kind: 'manual'; name?: string }
@@ -309,7 +325,6 @@ deleteAllCheckpoints( siteId: string ): Promise< void >;
 getCheckpointStorage(): Promise< number >; // bytes
 clearAllCheckpoints(): Promise< void >;
 setSiteCheckpointsEnabled( siteId: string, enabled: boolean | null ): Promise< void >;
-// importSiteFromBackup and pullSite options gain skipCheckpoint?: boolean
 ```
 
 The app preferences, including marking the cap notice shown, go through the existing `getUserPreferences` and `setUserPreferences`.
@@ -324,7 +339,7 @@ The app preferences, including marking the cap notice shown, go through the exis
 - `GET /checkpoints/storage`
 - `DELETE /checkpoints`
 
-The existing import and pull routes accept `skipCheckpoint`, and `GET /version` reports `capabilities.checkpoints: true`.
+`GET /version` reports `capabilities.checkpoints: true`. The import and pull routes, connector methods and IPC handlers stay as they are.
 
 ## Dependencies
 
@@ -347,31 +362,35 @@ The existing import and pull routes accept `skipCheckpoint`, and `GET /version` 
 ## Verification
 
 - new test at the checkpoint store boundary (`apps/cli/lib/checkpoints`) — design-doc-decision-1, design-doc-decision-2, spec-acceptance-criterion-1 — restoring a checkpoint returns the folder to exactly its files, modes, empty folders and symlinks, and the database to its rows, with none of the database's companion files left.
-- new test at the checkpoint store boundary — design-doc-decision-1, spec-acceptance-criterion-22 — the store doesn't grow for a save with no change. It grows by kilobytes, not by the site's or the database's size, for a few-kilobyte theme-file change or a few changed rows.
+- new test at the checkpoint store boundary — design-doc-decision-1, design-doc-decision-11, spec-acceptance-criterion-22 — a save on a site unchanged since its most recent checkpoint, database included, adds no checkpoint, returns that one, and leaves the store's size unchanged. After a few-kilobyte theme-file change or a few changed rows, a save adds a checkpoint and grows the store by kilobytes, not by the site's or the database's size.
+- new test at the checkpoint store boundary — design-doc-decision-11, spec-acceptance-criterion-38 — a manual save on a site unchanged since an automatic checkpoint adds none, and that checkpoint lists as manual with the name given and survives age and cap cleanup.
+- new test at the checkpoint store boundary — design-doc-decision-5, design-doc-decision-11, spec-acceptance-criterion-3 — restoring an older checkpoint of a site unchanged since its most recent one adds no checkpoint and returns that most recent one, whose restore brings back the state before the restore.
 - new test at the checkpoint store boundary — design-doc-decision-1, spec-acceptance-criterion-23 — deleting a checkpoint, whether the oldest, a middle one or the latest, shrinks the store by about its reported `frees`, and every other checkpoint, and every one saved after, still restores exactly. Ids aren't reused after the store is removed.
-- new test at the checkpoint store boundary — design-doc-decision-4, spec-acceptance-criterion-19, spec-acceptance-criterion-20, spec-acceptance-criterion-21 — it covers:
-  - age cleanup deletes old automatic checkpoints, keeps manual ones, and Forever keeps all;
-  - the cap deletes the oldest automatic checkpoints until the store is 5 GB or less;
-  - the cap keeps manual checkpoints and the one just saved, even on a site larger than the cap;
+- new test at the checkpoint store boundary — design-doc-decision-4, design-doc-decision-11, spec-acceptance-criterion-19, spec-acceptance-criterion-20, spec-acceptance-criterion-21, spec-acceptance-criterion-37 — it covers:
+  - age cleanup deletes old checkpoints other than manual ones, keeps manual ones, and Forever keeps all;
+  - an automatic checkpoint saved 8 days ago that serves a save today outlives a 7-day retention for 7 more days;
+  - the cap deletes the oldest non-manual checkpoints until the store is 5 GB or less;
+  - the cap keeps manual checkpoints and the site's most recent one, after a save and on `prune`, even on a site larger than the cap;
   - the cap notice is recorded once.
 - new CLI e2e test of `studio checkpoint` on a running site — design-doc-decision-2, design-doc-decision-3, design-doc-decision-5, spec-acceptance-criterion-2, spec-acceptance-criterion-3, spec-acceptance-criterion-15, spec-acceptance-criterion-26, spec-acceptance-criterion-29, spec-acceptance-criterion-30, spec-acceptance-criterion-31, spec-assumption-1, design-doc-assumption-1 — it covers:
   - saving under page loads and a WP-CLI write keeps the site serving and adds nothing to its folder, and that checkpoint restores to a working site;
-  - a restore leaves the site running with the restored content and lists "Before restore", whose restore undoes it;
+  - a restore of a site changed since its most recent checkpoint leaves the site running with the restored content and lists "Before restore", whose restore undoes it;
   - `create --name` lists the name;
   - `list --format json` gives id, date, origin and frees, and `studio checkpoint` and `studio site checkpoint` print the same;
   - without a terminal, `restore` and `delete` don't prompt.
 - new unit tests of the `restore` and `delete` handlers — design-doc-decision-3, spec-acceptance-criterion-31 — in a terminal they act only after the user confirms.
 - new CLI e2e test of a restore against a busy site — design-doc-decision-5, spec-acceptance-criterion-33 — a restore during an import is refused naming the import, and an import during a restore is refused naming the restore.
 - new CLI e2e test on a site switched to MySQL as the FAQ describes — design-doc-decision-4, design-doc-decision-5, spec-acceptance-criterion-4, spec-acceptance-criterion-32, spec-acceptance-criterion-35 — `create` says MySQL sites aren't supported and saves nothing. An import saves nothing and works. Existing checkpoints list and delete, and a restore is refused with the reason and the site unchanged.
-- existing CLI e2e `apps/cli/commands/tests/import.e2e.test.ts`, extended — design-doc-decision-7, spec-acceptance-criterion-13, spec-acceptance-criterion-14 — `studio import` into a site lists "Before import" holding the site as it was. With `--no-checkpoint` none is saved. A failing save stops the import with the site unchanged.
-- new tests in `apps/cli/commands/tests/pull.test.ts` and `pull-archive.test.ts` — design-doc-decision-7, spec-acceptance-criterion-13, spec-acceptance-criterion-16 — both pulls save "Before pull" under their operation before changing the site, and stop when it fails. They save none on `--dry-run`, with `--no-checkpoint`, or with checkpoints off.
-- new tests in `apps/cli/commands/ai/tests/index.test.ts`, at the `studio code` `runCommand` boundary — design-doc-decision-6, design-doc-decision-7, spec-acceptance-criterion-6, spec-acceptance-criterion-7, spec-acceptance-criterion-8, spec-acceptance-criterion-12, spec-acceptance-criterion-13, spec-acceptance-criterion-14, spec-acceptance-criterion-16, spec-acceptance-criterion-32, spec-exclusion-4 — they cover:
-  - each prompt saves one checkpoint before the agent runs, with its prompt and the chat's title, and records it on its entry;
-  - steering and answering save none, and neither does the agent's import or pull into the site the prompt checkpointed or into a site the agent created earlier in that turn;
-  - the agent's import or pull into any other site saves "Before import" or "Before pull", and stops when that save fails. That covers a chat with no local site, the chat's site after its prompt checkpoint failed, and a site the agent created in an earlier turn;
+- existing CLI e2e `apps/cli/commands/tests/import.e2e.test.ts`, extended — design-doc-decision-7, spec-acceptance-criterion-13 — `studio import` into a site lists "Before import" holding the site as it was. A failing save stops the import with the site unchanged.
+- new tests in `apps/cli/commands/tests/pull.test.ts` and `pull-archive.test.ts` — design-doc-decision-7, spec-acceptance-criterion-13, spec-acceptance-criterion-16 — both pulls save "Before pull" under their operation before changing the site, and stop when it fails. They save none on `--dry-run` or with checkpoints off.
+- new tests in `apps/cli/commands/ai/tests/index.test.ts`, at the `studio code` `runCommand` boundary — design-doc-decision-6, spec-acceptance-criterion-6, spec-acceptance-criterion-7, spec-acceptance-criterion-8, spec-acceptance-criterion-12, spec-acceptance-criterion-16, spec-acceptance-criterion-32, spec-acceptance-criterion-36, spec-exclusion-4 — they cover:
+  - each prompt on a site changed since its most recent checkpoint saves one before the agent runs, with its prompt and the chat's title, and records it on its entry;
+  - a prompt on a site unchanged since then, as after a turn that only asked a question, adds none and records that most recent checkpoint, with no error and no note;
+  - steering and answering save none;
   - a failed save records its reason and the turn runs;
   - the app off with the site on saves, and the site off, a MySQL site, a remote site, or no site save none.
-- new test in `apps/cli/ai/tests/host.test.ts` — design-doc-decision-7, spec-acceptance-criterion-13 — the host `studio mcp` uses saves "Before pull" and "Before import".
+- end-to-end flow, a `studio code` turn on the scripted model — design-doc-decision-7, spec-acceptance-criterion-8, spec-acceptance-criterion-13 — an agent that changes the chat's site and then imports into it, and one that creates a site and imports into it in the same turn, each leave "Before import" listed on that site. An agent that imports into the chat's site before changing anything leaves none, and restoring the prompt's checkpoint undoes the import.
+- inspection — design-doc-decision-7 — the Add site flow, `studio ui`'s import and pull routes, and both agent hosts run the `import` and `pull` commands with nothing that skips their checkpoint.
 - new test in `apps/cli/commands/site/tests/` for `site delete` — design-doc-decision-9, spec-acceptance-criterion-25 — deleting a site, with or without its files, removes its store.
 - new tests at the `@studio/common` boundary — design-doc-decision-8, design-doc-decision-9, spec-acceptance-criterion-18, spec-acceptance-criterion-27 — they cover:
   - the settings round-trip with their defaults: on, 30 days, use app setting;
@@ -379,29 +398,28 @@ The existing import and pull routes accept `skipCheckpoint`, and `GET /version` 
   - "Clear all" removes every store, and "Delete all" removes one.
 
   Inspection confirms `CONFIG_VERSION` is unchanged.
-- new `apps/ui` behavior tests over the fake connector — design-doc-decision-7, design-doc-decision-10, spec-acceptance-criterion-5, spec-acceptance-criterion-9, spec-acceptance-criterion-10, spec-acceptance-criterion-11, spec-acceptance-criterion-14, spec-acceptance-criterion-15, spec-acceptance-criterion-17, spec-acceptance-criterion-20, spec-acceptance-criterion-23, spec-acceptance-criterion-24, spec-acceptance-criterion-27, spec-acceptance-criterion-28 — they cover:
+- new `apps/ui` behavior tests over the fake connector — design-doc-decision-10, spec-acceptance-criterion-5, spec-acceptance-criterion-9, spec-acceptance-criterion-10, spec-acceptance-criterion-11, spec-acceptance-criterion-15, spec-acceptance-criterion-17, spec-acceptance-criterion-20, spec-acceptance-criterion-23, spec-acceptance-criterion-24, spec-acceptance-criterion-27, spec-acceptance-criterion-28, spec-acceptance-criterion-36 — they cover:
   - the confirmations and their restore text;
-  - the Add site flow's import and pull asking for no checkpoint;
-  - "Restore to before this" on every message with a listed checkpoint, on none with a deleted or missing one, on none while the agent runs, and still on an archived chat;
+  - "Restore to before this" on every message with a listed checkpoint, two messages sharing one included, on none with a deleted or missing one, on none while the agent runs, and still on an archived chat;
   - the no-checkpoint note;
   - the list's rows and actions, and "Save checkpoint" from the menu and from the list;
   - a site set to Off still listing and saving;
   - Usage's group and "Clear all", shown when signed out;
   - the cap notice shown once.
 - new `apps/ui` behavior test with the `checkpoints` capability off — design-doc-decision-9, spec-acceptance-criterion-34 — no checkpoint control shows, and Usage stays hidden when signed out, as today.
-- new route test `apps/local/src/tests/checkpoint-routes.test.ts`, with the local connector's contract test — design-doc-decision-9, spec-acceptance-criterion-34 — `studio ui` runs the same commands and shared functions behind each connector method, including `skipCheckpoint` on import and pull. `/version` reports the capability.
+- new route test `apps/local/src/tests/checkpoint-routes.test.ts`, with the local connector's contract test — design-doc-decision-9, spec-acceptance-criterion-34 — `studio ui` runs the same commands and shared functions behind each connector method. `/version` reports the capability.
 - new Desktop e2e flow in `apps/studio/e2e` — design-doc-decision-9, spec-acceptance-criterion-1, spec-acceptance-criterion-15, spec-acceptance-criterion-34 — in the Desktop app, a checkpoint saved from the site menu and restored from the Checkpoints section returns the site's content.
 - type system — design-doc-decision-9 — every connector implements the new `Connector` methods, and every operation label covers `restore`.
 
 ## Risks
 
 - **Mixed installs and the `restore` kind.** Suppose an older WordPress Studio shares the config with a newer CLI, such as an npm `studio` newer than the Desktop app. The older build leaves the site out of its reads while a restore runs, because its schema rejects the new kind (observed: `packages/common/lib/site-operation.ts:39-46`; a site entry that doesn't parse is left out of reads, `packages/common/lib/config/README.md:15`).
-- **`backup()` on older Node.** A `studio` CLI run on Node 22.13–22.15 has no `backup()`. Prompts then run with the note, and pulls and imports into existing sites stop until checkpoints are turned off.
+- **`backup()` on older Node.** A `studio` CLI run on Node 22.13–22.15 has no `backup()`. Prompts then run with the note, and pulls and imports stop until checkpoints are turned off.
 - **Symlinked content.** Checkpoints hold links, not what they point to. A plugin or theme symlinked from another folder, which the docs describe (observed: `docs/user/docs/developer-tools/studio/php-runtimes.md:53`), doesn't get its content back on a restore. Nor does a site pulled with the opt-in Reprint pull, whose `wp-content` links to the pulled copy (observed: `packages/common/lib/sync/reprint-pull.ts:4-11`, `apps/cli/commands/pull.ts:749-751`).
 - **Unguarded saves.** A save during a restore, pull or import captures a mix of states. Two chats' prompts on one site save one after the other.
-- **Hand edits to a site the agent just created.** The agent's pull or import into a site it created earlier in the same turn saves no checkpoint, so edits the user made to that site by hand during the turn are lost with it (spec-requirement-11).
+- **Changes no one asked for.** A page load that starts WordPress's cron writes the database, and a site restart changes the database's journal mode until the site's next request; the agent's own page loads during a turn count too. Either makes the site differ from its most recent checkpoint, so the next prompt adds a checkpoint of a few kilobytes and a row to the list, where the user expected the earlier one to serve (design-doc-decision-11; observed: `wp-files/latest/wordpress/wp-includes/cron.php:899-959`, `2-design-doc/design-doc/probe-unchanged-copy-output.txt`, and the journal-mode switches cited in design-doc-decision-2).
 - **Removing a store in use.** "Delete all" or "Clear all" during a save loses that save. On Windows they fail while a CLI process has the store open, and the error is shown.
-- **Slow saves.** A site's first checkpoint, and every save on a site with gigabytes of uploads, delays the prompt's start by seconds or more (design-doc-decision-1).
+- **Slow saves.** A site's first checkpoint, and every save on a site with gigabytes of uploads, unchanged or not, delays the prompt, pull or import by seconds or more (design-doc-decision-1).
 - **A copy under constant writes.** `backup()` restarts when another connection writes, so a site under a steady stream of writes could hold up a save (design-doc-assumption-1).
 
 ## Left out
@@ -413,6 +431,8 @@ The existing import and pull routes accept `skipCheckpoint`, and `GET /version` 
 - **Raising the CLI's `engines.node` to 22.16.** It would turn the `backup()` failure into a message at startup. It stays out because it changes the requirements of every CLI user, which the intent doesn't ask for (scope).
 - **Following symlinks, including Reprint's `wp-content` link.** It would return linked content. It stays out because links can lead anywhere outside the site, and spec-requirement-1 asks for the files in the site's folder (scope).
 - **Lenient parsing of unknown operation kinds.** It would spare older builds the brief disappearance. It stays out because it changes existing schema behavior, and the older builds that need it can't get it (scope).
+- **A hidden `--no-checkpoint` on `import` and `pull`.** It would let a script pull or import without a checkpoint. It stays out because no surface passes it once every pull and import saves one, and the intent asks for no way around that (present-need).
+- **Ignoring the writes WordPress makes by itself, such as cron's, when comparing with the most recent checkpoint.** More prompts would then be served by it. It stays out because the store would need to know WordPress's tables to tell those writes apart, and an extra checkpoint costs kilobytes (least-machinery).
 
 ## Open assumptions
 
