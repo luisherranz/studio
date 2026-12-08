@@ -252,7 +252,7 @@ design-doc-decision-11: A save on a site unchanged since its most recent checkpo
 - Every save, for a prompt, a pull, an import, a restore or by hand, is the store's one save. It compares the folder, and the database's copy, path by path with the site's most recent checkpoint, as design-doc-decision-1's save already does. A path matches when its kind, mode, link target and content are the same.
 - When every path matches, the save adds no checkpoint, version or chunk. It returns the most recent checkpoint, which serves the save. Otherwise it adds a checkpoint and returns it.
 - Callers act the same either way. The turn records the returned checkpoint on the prompt's entry. Pull, import and restore go ahead. `create` and `restore` report it.
-- A serving checkpoint keeps its date and its origin, with one exception. When it serves a manual save, its origin becomes that save's: manual, with the name given. No cleanup then deletes it.
+- A serving checkpoint keeps its date and its origin, with one exception. When it serves a manual save, it becomes manual if it isn't already, so no cleanup deletes it, and it takes the name given. With no name given, a manual checkpoint keeps its name, and an automatic one becomes manual with none.
 - The store records when a checkpoint last served a save, and age cleanup counts from then (design-doc-decision-4).
 - Only the most recent checkpoint is compared, not the one the site was last restored to.
 
@@ -265,7 +265,7 @@ design-doc-decision-11: A save on a site unchanged since its most recent checkpo
 **Trade-offs:**
 - A save on an unchanged site still reads and hashes every file, as any save does.
 - Writes WordPress makes by itself between saves, such as the one a page load makes when it starts cron, make the site changed. The next save then adds a small checkpoint (Risks).
-- A manual save on an unchanged site replaces the origin of the checkpoint it names. That row shows the name rather than the prompt or "Before pull" it was saved for. A message that checkpoint serves still offers it.
+- A manual save on a site unchanged since an automatic checkpoint replaces that checkpoint's origin. Its row shows the name, or that it was saved by hand, rather than the prompt or "Before pull" it was saved for. A message that checkpoint serves still offers it.
 
 **Claims:**
 - observed: two `backup()` copies of an unchanged database are identical, and a change of the database's journal mode between them changes its first page only (ran `2-design-doc/design-doc/probe-unchanged-copy.mjs`, output in `2-design-doc/design-doc/probe-unchanged-copy-output.txt`; the unchanged copy in `2-design-doc/design-doc/probe-sqlite-pages-output.txt` has 0 new pages).
@@ -363,7 +363,7 @@ The app preferences, including marking the cap notice shown, go through the exis
 
 - new test at the checkpoint store boundary (`apps/cli/lib/checkpoints`) — design-doc-decision-1, design-doc-decision-2, spec-acceptance-criterion-1 — restoring a checkpoint returns the folder to exactly its files, modes, empty folders and symlinks, and the database to its rows, with none of the database's companion files left.
 - new test at the checkpoint store boundary — design-doc-decision-1, design-doc-decision-11, spec-acceptance-criterion-22 — a save on a site unchanged since its most recent checkpoint, database included, adds no checkpoint, returns that one, and leaves the store's size unchanged. After a few-kilobyte theme-file change or a few changed rows, a save adds a checkpoint and grows the store by kilobytes, not by the site's or the database's size.
-- new test at the checkpoint store boundary — design-doc-decision-11, spec-acceptance-criterion-38 — a manual save on a site unchanged since an automatic checkpoint adds none, and that checkpoint lists as manual with the name given and survives age and cap cleanup.
+- new test at the checkpoint store boundary — design-doc-decision-11, spec-acceptance-criterion-38 — a manual save on a site unchanged since an automatic checkpoint adds none, and that checkpoint lists as manual with the name given and survives age and cap cleanup. A save with no name on a site unchanged since a named manual checkpoint adds none and leaves that name.
 - new test at the checkpoint store boundary — design-doc-decision-5, design-doc-decision-11, spec-acceptance-criterion-3 — restoring an older checkpoint of a site unchanged since its most recent one adds no checkpoint and returns that most recent one, whose restore brings back the state before the restore.
 - new test at the checkpoint store boundary — design-doc-decision-1, spec-acceptance-criterion-23 — deleting a checkpoint, whether the oldest, a middle one or the latest, shrinks the store by about its reported `frees`, and every other checkpoint, and every one saved after, still restores exactly. Ids aren't reused after the store is removed.
 - new test at the checkpoint store boundary — design-doc-decision-4, design-doc-decision-11, spec-acceptance-criterion-19, spec-acceptance-criterion-20, spec-acceptance-criterion-21, spec-acceptance-criterion-37 — it covers:
